@@ -6,11 +6,25 @@ export interface TutorialSection {
   listItems?: string[]
   codeBlock?: string
   codeLang?: string
+  note?: string
 }
 
 export interface TutorialChapter {
   title: string
   sections: TutorialSection[]
+}
+
+export interface TutorialAttachment {
+  label: string
+  url: string
+  type: 'pdf' | 'md' | 'other'
+  description?: string
+}
+
+export interface TutorialResource {
+  label: string
+  url: string
+  description?: string
 }
 
 export interface Tutorial {
@@ -24,5 +38,7 @@ export interface Tutorial {
   content: string
   tags: string[]
   author: string
+  attachments?: TutorialAttachment[]
+  resources?: TutorialResource[]
   chapters: TutorialChapter[]
 }

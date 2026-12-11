@@ -1,123 +1,101 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { VulnerabilityCase, Severity } from '@/models/Case'
+import type { VulnerabilityCase } from '@/models/Case'
+import { formatFaIcon } from '@/utils/icons'
+import { useLocale } from '@/composables/useLocale'
+import { caseEnOverlays, localizeTag } from '@/i18n/content'
 import '@/styles/case-card.css'
 
 interface Props {
   caseData: VulnerabilityCase
+  featured?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  featured: false
+})
 
-const severityLabels: Record<Severity, string> = {
-  critical: '严重',
-  high: '高危',
-  medium: '中危',
-  low: '低危',
-}
+const { locale, isEn, t } = useLocale()
 
-const severityIcons: Record<Severity, string> = {
-  critical: 'fas fa-skull-crossbones',
-  high: 'fas fa-triangle-exclamation',
-  medium: 'fas fa-circle-exclamation',
-  low: 'fas fa-info-circle',
-}
+const enOverlay = computed(() => (isEn.value ? caseEnOverlays[props.caseData.id] : undefined))
+const displayTitle = computed(() => enOverlay.value?.title ?? props.caseData.title)
+const displayDesc = computed(() => enOverlay.value?.description ?? props.caseData.description)
+const displayTarget = computed(() => enOverlay.value?.target ?? props.caseData.target)
+const displayCountry = computed(() => enOverlay.value?.country ?? props.caseData.country)
 
 const sectionCount = computed(() => {
   if (!props.caseData.reportSections) return 0
-  return props.caseData.reportSections.filter(
-    s => !s.heading.includes('善意')
-  ).length
+  return props.caseData.reportSections.filter((s) => !s.heading.includes('善意')).length
 })
 
-const cvssColor = computed(() => {
-  const score = props.caseData.cvss ?? 0
-  if (score >= 9.0) return 'critical'
-  if (score >= 7.0) return 'high'
-  if (score >= 4.0) return 'medium'
-  return 'low'
-})
+const attachmentCount = computed(() => props.caseData.attachments?.length ?? 0)
 </script>
 
 <template>
   <RouterLink
     :to="`/case/${props.caseData.id}`"
-    class="case-card"
+    class="nz-card nz-card--interactive nz-case-card"
+    :class="{ 'nz-card--crown nz-case-card--featured': props.featured }"
     :data-severity="props.caseData.severity"
   >
-    <div class="case-card-accent-bar" :data-severity="props.caseData.severity"></div>
-
-    <div class="case-card-header">
-      <div class="case-card-header-left">
-        <span class="case-card-date">
-          <i class="fas fa-calendar-alt case-card-date-icon"></i>
+    <div class="nz-case-card__inner">
+      <div class="nz-case-card__top">
+        <time class="nz-case-card__date" :datetime="props.caseData.date">
           {{ props.caseData.date }}
-        </span>
-        <span
-          v-if="props.caseData.cnvdId"
-          class="case-card-cnvd"
-        >
-          <i class="fas fa-shield-halved"></i>
-          {{ props.caseData.cnvdId }}
+        </time>
+        <span class="nz-sev-pill" :data-severity="props.caseData.severity">
+          <span class="nz-sev-pill__dot"></span>
+          {{ t.severity[props.caseData.severity] }}
         </span>
       </div>
-      <span class="case-card-severity" :class="`case-card-severity--${props.caseData.severity}`">
-        <i :class="severityIcons[props.caseData.severity]"></i>
-        {{ severityLabels[props.caseData.severity] }}
-      </span>
-    </div>
 
-    <div class="case-card-body">
-      <h3 class="case-card-title">
-        <i class="case-card-title-icon fas fa-bug"></i>
-        {{ props.caseData.title }}
-      </h3>
-
-      <div v-if="props.caseData.cvss" class="case-card-cvss" :data-level="cvssColor">
-        <i class="fas fa-chart-line"></i>
-        <span class="case-card-cvss-label">CVSS</span>
-        <span class="case-card-cvss-score">{{ props.caseData.cvss.toFixed(1) }}</span>
+      <div v-if="props.caseData.cnvdId" class="nz-case-card__cnvd-row">
+        <span class="nz-badge nz-badge--bronze">{{ props.caseData.cnvdId }}</span>
       </div>
 
-      <p class="case-card-description">{{ props.caseData.description }}</p>
+      <h3 class="nz-case-card__title">{{ displayTitle }}</h3>
 
-      <div v-if="props.caseData.framework" class="case-card-framework">
-        <i class="fas fa-layer-group"></i>
-        <span>{{ props.caseData.framework }}</span>
+      <p class="nz-case-card__desc">{{ displayDesc }}</p>
+
+      <div class="nz-case-card__facts">
+        <span v-if="props.caseData.cvss" class="nz-case-card__fact">
+          <span class="nz-case-card__fact-k">CVSS</span>
+          <strong class="nz-case-card__fact-v">{{ props.caseData.cvss.toFixed(1) }}</strong>
+        </span>
+        <span class="nz-case-card__fact">
+          <span class="nz-case-card__fact-k">TARGET</span>
+          <strong class="nz-case-card__fact-v">{{ displayTarget }}</strong>
+        </span>
+        <span v-if="props.caseData.framework" class="nz-case-card__fact">
+          <span class="nz-case-card__fact-k">STACK</span>
+          <strong class="nz-case-card__fact-v">{{ props.caseData.framework }}</strong>
+        </span>
       </div>
 
-      <div class="case-card-tags">
+      <div class="nz-case-card__tags">
         <span
-          v-for="tag in props.caseData.tags"
+          v-for="tag in props.caseData.tags.slice(0, 5)"
           :key="tag.label"
-          class="case-card-tag"
-          :data-color="tag.color"
+          class="nz-badge nz-badge--muted"
         >
-          <i :class="tag.icon" class="case-card-tag-icon"></i>
-          {{ tag.label }}
+          <i :class="formatFaIcon(tag.icon)"></i>
+          {{ localizeTag(tag.label, locale, props.caseData.id) }}
         </span>
       </div>
-    </div>
 
-    <div class="case-card-footer">
-      <div class="case-card-meta">
-        <span class="case-card-meta-item">
-          <i class="fas fa-crosshairs case-card-meta-icon"></i>
-          {{ props.caseData.target }}
-        </span>
-        <span class="case-card-meta-item">
-          <i class="fas fa-map-marker-alt case-card-meta-icon"></i>
-          {{ props.caseData.country }}
-        </span>
-        <span v-if="sectionCount > 0" class="case-card-meta-item case-card-meta-item--sections">
-          <i class="fas fa-file-alt case-card-meta-icon"></i>
-          {{ sectionCount }} 章节
+      <div class="nz-case-card__foot">
+        <div class="nz-case-card__foot-meta">
+          <span>{{ displayCountry }}</span>
+          <span v-if="sectionCount > 0">· {{ sectionCount }} {{ t.caseCard.chapters }}</span>
+          <span v-if="attachmentCount > 0" class="nz-case-card__attach">
+            · <i class="fas fa-paperclip"></i> {{ attachmentCount }} {{ t.caseCard.attachments }}
+          </span>
+        </div>
+        <span class="nz-case-card__cta">
+          {{ t.caseCard.cta }}
+          <i class="fas fa-arrow-right"></i>
         </span>
       </div>
-      <span class="case-card-view">
-        查看详情
-        <i class="fas fa-arrow-right case-card-view-arrow"></i>
-      </span>
     </div>
   </RouterLink>
 </template>

@@ -5,7 +5,12 @@ export interface Incident {
   description: string
   originalUrl: string
   imageAsset?: string
+  technicalDetails?: { label: string; value: string }[]
+  dnsQuery?: string
+  securityAnalysis?: string
   phases?: IncidentPhase[]
+  preventionGuide?: string[]
+  summary?: string
   tags: string[]
 }
 
@@ -15,5 +20,5 @@ export interface IncidentPhase {
   description: string
   dialogues?: { speaker: string; text: string; isAttacker: boolean }[]
   listItems?: string[]
-  images?: string[]
+  images?: { src: string; caption?: string; note?: string }[] | string[]
 }

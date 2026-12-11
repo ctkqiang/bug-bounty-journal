@@ -1,82 +1,80 @@
 <script setup lang="ts">
+import { useLocale } from '@/composables/useLocale'
 import '@/styles/footer.css'
 
+const { t } = useLocale()
 const githubUrl = 'https://github.com/ctkqiang'
-const email = 'johnmelodyme@gmail.com'
+const mainSiteUrl = 'https://www.ctkqiang.xin/'
+const email = 'johnmelodymel@qq.com'
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
-  <footer class="footer">
-    <div class="footer-content">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <div class="footer-brand-header">
-            <i class="fas fa-fire footer-brand-icon"></i>
-            <span class="footer-brand-name">哪吒网络安全</span>
+  <footer class="nz-footer">
+    <div class="ink-rule"></div>
+    <div class="nz-container nz-footer__wrap">
+      <div class="nz-footer__grid">
+        <div class="nz-footer__brand">
+          <div class="nz-footer__brand-row">
+            <span class="seal-stamp seal-stamp--brand">吒</span>
+            <div>
+              <div class="nz-footer__brand-name">{{ t.brand.name }}</div>
+              <div class="nz-footer__brand-en">{{ t.brand.enFull }}</div>
+            </div>
           </div>
-          <p class="footer-brand-tagline">NEZHA CYBER SECURITY</p>
-          <p class="footer-brand-desc">魔童漏洞案例库 — 专注网络安全，守护数字世界。以魔童之火，照亮暗网漏洞。</p>
+          <p class="nz-calligraphy nz-footer__motto">{{ t.brand.footerMotto }}</p>
+          <p class="nz-footer__desc">{{ t.footer.desc }}</p>
         </div>
 
-        <div class="footer-column">
-          <h4 class="footer-column-title">导航</h4>
-          <RouterLink to="/" class="footer-link">首页</RouterLink>
-          <RouterLink to="/incidents" class="footer-link">实战对抗</RouterLink>
-          <RouterLink to="/projects" class="footer-link">开源兵器库</RouterLink>
-          <RouterLink to="/blog" class="footer-link">安全札记</RouterLink>
+        <div class="nz-footer__col">
+          <h4 class="nz-footer__col-title">{{ t.footer.colNav }}</h4>
+          <RouterLink to="/" class="nz-footer__link">{{ t.nav.home }}</RouterLink>
+          <RouterLink to="/incidents" class="nz-footer__link">{{ t.nav.incidents }}</RouterLink>
+          <RouterLink to="/projects" class="nz-footer__link">{{ t.nav.projects }}</RouterLink>
+          <RouterLink to="/tutorials" class="nz-footer__link">{{ t.nav.tutorials }}</RouterLink>
+          <RouterLink to="/blog" class="nz-footer__link">{{ t.nav.blog }}</RouterLink>
         </div>
 
-        <div class="footer-column">
-          <h4 class="footer-column-title">资源</h4>
-          <a :href="githubUrl" class="footer-link" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a :href="`${githubUrl}/BBtool`" class="footer-link" target="_blank" rel="noopener noreferrer">BBtool</a>
-          <a :href="`${githubUrl}/QianKunQuan`" class="footer-link" target="_blank" rel="noopener noreferrer">QianKunQuan</a>
-          <a :href="`${githubUrl}/nezha_cyber`" class="footer-link" target="_blank" rel="noopener noreferrer">nezha_cyber</a>
+        <div class="nz-footer__col">
+          <h4 class="nz-footer__col-title">{{ t.footer.colArsenal }}</h4>
+          <a :href="`${githubUrl}/AWSGateKeeper`" class="nz-footer__link" target="_blank" rel="noopener noreferrer">AWSGateKeeper</a>
+          <a :href="`${githubUrl}/BBtool`" class="nz-footer__link" target="_blank" rel="noopener noreferrer">BBtool</a>
+          <a :href="`${githubUrl}/QianKunQuan`" class="nz-footer__link" target="_blank" rel="noopener noreferrer">QianKunQuan</a>
+          <a :href="`${githubUrl}/LQZ`" class="nz-footer__link" target="_blank" rel="noopener noreferrer">LQZ Forensics</a>
+          <a :href="`${githubUrl}/CNVD-2026-1317`" class="nz-footer__link" target="_blank" rel="noopener noreferrer">CNVD-2026-13173</a>
         </div>
 
-        <div class="footer-column">
-          <h4 class="footer-column-title">合规</h4>
-          <span class="footer-link">CNVD 认证</span>
-          <span class="footer-link">PDPA 2010</span>
-          <span class="footer-link">ISO 27001</span>
-          <span class="footer-link">OWASP Top 10</span>
+        <div class="nz-footer__col">
+          <h4 class="nz-footer__col-title">{{ t.footer.colLaw }}</h4>
+          <RouterLink to="/compliance" class="nz-footer__link">{{ t.footer.lawLink }}</RouterLink>
+          <RouterLink to="/compliance#disclosure" class="nz-footer__link">{{ t.footer.disclosureLink }}</RouterLink>
+          <a :href="mainSiteUrl" class="nz-footer__link" target="_blank" rel="noopener noreferrer">{{ t.footer.mainSite }}</a>
+          <a :href="`mailto:${email}`" class="nz-footer__link">{{ email }}</a>
+          <span class="nz-footer__meta">{{ t.footer.wechat }}</span>
         </div>
       </div>
 
-      <div class="footer-middle">
-        <div class="footer-social">
-          <span class="footer-social-label">FOLLOW</span>
-          <a :href="githubUrl" class="social-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-            <i class="fab fa-github social-link-icon"></i>
-          </a>
-          <a :href="`mailto:${email}`" class="social-link" aria-label="Email">
-            <i class="fas fa-envelope social-link-icon"></i>
-          </a>
+      <div class="nz-footer__bottom">
+        <div class="nz-footer__copy">
+          <span>{{ t.footer.copyright }}</span>
+          <span class="nz-footer__sep">·</span>
+          <span>CNVD / PDPA 2010 / ISO 27001 / OWASP</span>
         </div>
 
-        <div class="footer-iso-badge">
-          <i class="fas fa-shield-halved footer-iso-icon"></i>
-          <div class="footer-iso-text">
-            <span class="footer-iso-title">ISO/IEC 27001:2022</span>
-            <span class="footer-iso-subtitle">Information Security Management</span>
-          </div>
+        <div class="nz-footer__bottom-right">
+          <a :href="githubUrl" target="_blank" rel="noopener noreferrer" class="nz-footer__icon-btn" aria-label="GitHub">
+            <i class="fab fa-github"></i>
+          </a>
+          <a :href="`mailto:${email}`" class="nz-footer__icon-btn" aria-label="Email">
+            <i class="fas fa-envelope"></i>
+          </a>
+          <button type="button" class="nz-footer__icon-btn" :aria-label="t.footer.backTop" :title="t.footer.backTop" @click="scrollToTop">
+            <i class="fas fa-arrow-up"></i>
+          </button>
         </div>
-      </div>
-
-      <div class="footer-bottom">
-        <p class="footer-copyright">
-          <i class="fas fa-fire footer-copyright-icon"></i>
-          <span class="footer-copyright-text">© 2026 <strong>哪吒网络安全</strong> · 钟智强 · 专注网络安全，守护数字世界</span>
-        </p>
-        <div class="footer-legal">
-          <a href="#" class="footer-legal-link">Privacy</a>
-          <a href="#" class="footer-legal-link">Terms</a>
-          <a href="#" class="footer-legal-link">Security</a>
-        </div>
-        <span class="footer-made-with">
-          <i class="fas fa-fire footer-made-with-icon"></i>
-          Made with Fire
-        </span>
       </div>
     </div>
   </footer>

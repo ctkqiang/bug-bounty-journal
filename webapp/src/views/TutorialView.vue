@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, computed } from 'vue'
 import { useTutorials } from '@/viewmodels/useTutorials'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { useLocale } from '@/composables/useLocale'
+import { useAnimeReveal } from '@/composables/useAnimeReveal'
+import { tutorialEnOverlays, localizeTag } from '@/i18n/content'
+import RelicGlyph from '@/components/RelicGlyph.vue'
 import type { TutorialLevel } from '@/models/Tutorial'
 import '@/styles/tutorials.css'
 
@@ -10,184 +12,142 @@ const {
   searchQuery,
   categoryFilter,
   allCategories,
-  filteredTutorials,
-  levelLabel
+  filteredTutorials
 } = useTutorials()
-
-const { observeElement } = useScrollAnimation()
+const { locale, isEn, t } = useLocale()
 
 const levelFilter = ref<TutorialLevel | 'all'>('all')
+const pageRef = ref<HTMLElement>()
+useAnimeReveal(pageRef)
 
-const headerRef = ref<HTMLElement>()
-const gridRef = ref<HTMLElement>()
-
-const levelOptions: { key: TutorialLevel | 'all'; icon: string; label: string }[] = [
-  { key: 'all', icon: 'fas fa-layer-group', label: '全部等级' },
-  { key: 'beginner', icon: 'fas fa-seedling', label: '入门' },
-  { key: 'intermediate', icon: 'fas fa-fire', label: '中级' },
-  { key: 'advanced', icon: 'fas fa-bolt', label: '高级' },
-  { key: 'expert', icon: 'fas fa-crown', label: '专家' }
-]
-
-const categoryIcons: Record<string, string> = {
-  'Web安全': 'fas fa-globe',
-  '渗透测试': 'fas fa-crosshairs',
-  '逆向工程': 'fas fa-microchip',
-  '密码学': 'fas fa-key',
-  '网络安全': 'fas fa-shield-halved',
-  '移动安全': 'fas fa-mobile-screen',
-  '漏洞挖掘': 'fas fa-bug',
-  '社会工程': 'fas fa-users',
-  '取证分析': 'fas fa-magnifying-glass',
-  '恶意软件': 'fas fa-virus'
-}
-
-const getCategoryIcon = (category: string): string => {
-  return categoryIcons[category] || 'fas fa-book'
-}
+const levelOptions = computed<{ key: TutorialLevel | 'all'; label: string }[]>(() => [
+  { key: 'all', label: t.value.tutorials.allLevels },
+  { key: 'beginner', label: t.value.tutorials.levels.beginner },
+  { key: 'intermediate', label: t.value.tutorials.levels.intermediate },
+  { key: 'advanced', label: t.value.tutorials.levels.advanced },
+  { key: 'expert', label: t.value.tutorials.levels.expert }
+])
 
 const visibleTutorials = computed(() => {
-  return filteredTutorials.value.filter(t => {
-    return levelFilter.value === 'all' || t.level === levelFilter.value
-  })
-})
-
-onMounted(() => {
-  if (headerRef.value) observeElement(headerRef.value, () => {})
-  if (gridRef.value) observeElement(gridRef.value, () => {})
+  return filteredTutorials.value.filter(
+    (tut) => levelFilter.value === 'all' || tut.level === levelFilter.value
+  )
 })
 </script>
 
 <template>
-  <div class="tutorials-view">
-    <!-- PAGE HEADER -->
-    <section ref="headerRef" class="tutorials-header scroll-hidden">
-      <h1 class="tutorials-title">
-        <i class="fas fa-graduation-cap"></i>
-        实战教程
-      </h1>
-      <p class="tutorials-subtitle">从入门到精通 · 系统化安全攻防实战指南</p>
+  <div ref="pageRef" class="nz-tutorials-page">
+    <section class="nz-page-hero">
+      <div class="nz-container nz-page-hero__inner">
+        <div>
+          <div class="nz-eyebrow">
+            <span>{{ t.tutorials.eyebrow }}</span>
+            <span class="nz-eyebrow__rule"></span>
+          </div>
+          <h1 class="nz-h1" style="font-size: clamp(2.1rem, 4.5vw, 3.35rem)">{{ t.tutorials.title }}</h1>
+          <p class="nz-lead">{{ t.tutorials.lead }}</p>
+        </div>
+        <span class="seal-stamp seal-stamp--badge">{{ t.tutorials.seal }}</span>
+      </div>
     </section>
 
-    <!-- CONTROLS -->
-    <div class="tutorials-controls">
-      <div class="tutorials-search-wrapper">
-        <i class="fas fa-search tutorials-search-icon"></i>
-        <input
-          v-model="searchQuery"
-          type="text"
-          class="tutorials-search-input"
-          placeholder="搜索教程标题、摘要、标签..."
-        />
-      </div>
-
-      <!-- CATEGORY PILLS -->
-      <div class="tutorials-category-pills">
-        <button
-          class="category-pill"
-          :class="{ active: categoryFilter === 'all' }"
-          @click="categoryFilter = 'all'"
-        >
-          <i class="fas fa-th-large"></i>
-          全部分类
-        </button>
-        <button
-          v-for="cat in allCategories"
-          :key="cat"
-          class="category-pill"
-          :class="{ active: categoryFilter === cat }"
-          @click="categoryFilter = cat"
-        >
-          <i :class="getCategoryIcon(cat)"></i>
-          {{ cat }}
-        </button>
-      </div>
-
-      <!-- LEVEL FILTER -->
-      <div class="tutorials-level-filters">
-        <button
-          v-for="opt in levelOptions"
-          :key="opt.key"
-          class="level-btn"
-          :class="[
-            `level-btn--${opt.key}`,
-            { active: levelFilter === opt.key }
-          ]"
-          @click="levelFilter = opt.key"
-        >
-          <i :class="opt.icon"></i>
-          {{ opt.label }}
-        </button>
-      </div>
-    </div>
-
-    <!-- TUTORIAL CARDS GRID -->
-    <section ref="gridRef" class="tutorials-grid scroll-hidden">
-      <article
-        v-for="(tutorial, idx) in visibleTutorials"
-        :key="tutorial.id"
-        class="tutorial-card"
-        :style="{ animationDelay: `${idx * 0.07}s` }"
-      >
-        <div class="tutorial-card-header">
-          <div class="tutorial-card-icon">
-            <i :class="getCategoryIcon(tutorial.category)"></i>
+    <section class="nz-band nz-band--compact">
+      <div class="nz-container">
+        <div class="nz-tut-controls" data-reveal>
+          <div class="nz-search-field" style="max-width: 24rem">
+            <i class="fas fa-magnifying-glass nz-search-field__icon"></i>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="nz-search-field__input"
+              :placeholder="t.tutorials.searchPlaceholder"
+            />
           </div>
-          <div class="tutorial-card-badges">
-            <span class="tutorial-badge tutorial-badge--category">
-              {{ tutorial.category }}
-            </span>
-            <span
-              class="tutorial-badge"
-              :class="`tutorial-badge--${tutorial.level}`"
+
+          <div class="nz-tut-pills">
+            <button
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': categoryFilter === 'all' }"
+              @click="categoryFilter = 'all'"
             >
-              {{ levelLabel(tutorial.level) }}
-            </span>
+              {{ t.tutorials.allCategories }}
+            </button>
+            <button
+              v-for="cat in allCategories"
+              :key="cat"
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': categoryFilter === cat }"
+              @click="categoryFilter = cat"
+            >
+              {{ localizeTag(cat, locale) }}
+            </button>
+            <span class="nz-tut-sep"></span>
+            <button
+              v-for="opt in levelOptions"
+              :key="opt.key"
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': levelFilter === opt.key }"
+              @click="levelFilter = opt.key"
+            >
+              {{ opt.label }}
+            </button>
           </div>
         </div>
 
-        <h2 class="tutorial-card-title">{{ tutorial.title }}</h2>
-        <p class="tutorial-card-excerpt">{{ tutorial.excerpt }}</p>
-
-        <div class="tutorial-card-meta">
-          <span class="tutorial-meta-item">
-            <i class="fas fa-clock"></i>
-            {{ tutorial.duration }}
-          </span>
-          <span class="tutorial-meta-item">
-            <i class="fas fa-list-ol"></i>
-            {{ tutorial.chapters.length }} 章节
-          </span>
-        </div>
-
-        <div v-if="tutorial.tags.length > 0" class="tutorial-card-tags">
-          <span
-            v-for="tag in tutorial.tags.slice(0, 4)"
-            :key="tag"
-            class="tutorial-tag"
+        <div v-if="visibleTutorials.length > 0" class="nz-tut-grid">
+          <RouterLink
+            v-for="(tutorial, idx) in visibleTutorials"
+            :key="tutorial.id"
+            :to="`/tutorials/${tutorial.id}`"
+            class="nz-card nz-card--interactive nz-tut-card"
+            data-reveal
           >
-            {{ tag }}
-          </span>
-          <span v-if="tutorial.tags.length > 4" class="tutorial-tag tutorial-tag--more">
-            +{{ tutorial.tags.length - 4 }}
-          </span>
+            <div class="nz-tut-card__inner">
+              <div class="nz-tut-card__head">
+                <RelicGlyph :kind="idx % 2 === 0 ? 'sash' : 'lotus'" :size="38" />
+                <div class="nz-tut-card__badges">
+                  <span class="nz-badge nz-badge--bronze">{{ isEn ? (tutorialEnOverlays[tutorial.id]?.category ?? tutorial.category) : tutorial.category }}</span>
+                  <span class="nz-badge nz-badge--pearl">{{ t.tutorials.levels[tutorial.level] }}</span>
+                </div>
+              </div>
+
+              <h2 class="nz-tut-card__title">{{ isEn ? (tutorialEnOverlays[tutorial.id]?.title ?? tutorial.title) : tutorial.title }}</h2>
+              <p class="nz-tut-card__excerpt">{{ isEn ? (tutorialEnOverlays[tutorial.id]?.excerpt ?? tutorial.excerpt) : tutorial.excerpt }}</p>
+
+              <div class="nz-tut-card__tags">
+                <span
+                  v-for="tag in (isEn ? (tutorialEnOverlays[tutorial.id]?.tags ?? tutorial.tags) : tutorial.tags)"
+                  :key="tag"
+                  class="nz-badge nz-badge--muted"
+                >
+                  {{ tag }}
+                </span>
+              </div>
+
+              <div class="nz-tut-card__foot">
+                <div class="nz-tut-card__meta">
+                  <span>{{ isEn ? (tutorialEnOverlays[tutorial.id]?.duration ?? tutorial.duration) : tutorial.duration }}</span>
+                  <span>· {{ tutorial.chapters.length }} {{ t.tutorials.chaptersUnit }}</span>
+                  <span v-if="tutorial.attachments?.length" class="nz-tut-card__pdf">
+                    · <i class="fas fa-file-pdf"></i> {{ t.tutorials.withPdf }}
+                  </span>
+                </div>
+                <span class="nz-tut-card__cta">
+                  {{ t.tutorials.cta }} <i class="fas fa-arrow-right"></i>
+                </span>
+              </div>
+            </div>
+          </RouterLink>
         </div>
 
-        <RouterLink
-          :to="`/tutorials/${tutorial.id}`"
-          class="tutorial-card-action"
-        >
-          <span>开始学习</span>
-          <i class="fas fa-arrow-right"></i>
-        </RouterLink>
-      </article>
+        <div v-else class="nz-empty">
+          <div class="nz-empty__icon"><i class="fas fa-scroll"></i></div>
+          <p>{{ t.tutorials.empty }}</p>
+        </div>
+      </div>
     </section>
-
-    <!-- EMPTY STATE -->
-    <div v-if="visibleTutorials.length === 0" class="tutorials-empty">
-      <i class="fas fa-scroll tutorials-empty-icon"></i>
-      <p class="tutorials-empty-text">未找到匹配的教程</p>
-      <p class="tutorials-empty-hint">尝试调整搜索条件或筛选器</p>
-    </div>
   </div>
 </template>

@@ -6,10 +6,30 @@ export interface CaseTag {
   color: string
 }
 
+export interface CaseAttachment {
+  label: string
+  url: string
+  type: 'pdf' | 'log' | 'code' | 'other'
+  description?: string
+}
+
+export interface CaseReference {
+  label: string
+  url: string
+}
+
+export interface CnvdLifecycle {
+  published?: string
+  submitted?: string
+  archived?: string
+  vector?: string
+}
+
 export interface VulnerabilityCase {
   id: string
   title: string
   date: string
+  updatedDate?: string
   severity: Severity
   cvss?: number
   description: string
@@ -17,9 +37,16 @@ export interface VulnerabilityCase {
   target: string
   country: string
   cnvdId?: string
+  cnvdLifecycle?: CnvdLifecycle
   originalUrl: string
   imageAsset?: string
   framework?: string
+  attachments?: CaseAttachment[]
+  references?: CaseReference[]
+  researcherQuote?: {
+    quote: string
+    points: string[]
+  }
   reportSections?: ReportSection[]
 }
 

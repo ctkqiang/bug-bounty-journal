@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -11,15 +11,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="https://www.ctkqiang.xin/bug-bounty-journal/" />
 
-    <title>哪吒网络安全 | 魔童漏洞案例库 - Nezha Cybersecurity Bug Bounty Journal</title>
+    <title>哪吒网络安全 | 玄墨朱砂漏洞卷宗 - Nezha Cybersecurity Bug Bounty Journal</title>
 
     <!-- Primary Meta -->
-    <meta name="description" content="哪吒网络安全漏洞案例库 - 真实渗透测试漏洞案例、PoC验证与修复方案。涵盖CNVD漏洞、API密钥泄露、源码泄露、未授权访问等安全研究。Nezha Cybersecurity Bug Bounty Journal - Real-world vulnerability cases, PoC verification and remediation." />
+    <meta name="description" content="哪吒网络安全漏洞案例库 - 真实渗透测试漏洞案例、PoC验证、CNVD提交记录与修复方案。涵盖QuestDB未授权访问、快手API密钥泄露、MYJPJ数据泄露、ZUS Coffee源码审计、PlugShare凭证泄露、Cyart与Zeric环境配置审计等。" />
     <meta name="keywords" content="网络安全,漏洞分析,安全审计,渗透测试,CNVD,bug bounty,漏洞案例,cybersecurity,vulnerability research,penetration testing,security audit,API leak,source code leak,钟智强,哪吒安全,红队,蓝队,安全研究,信息安全,web安全,移动安全,云安全" />
     <meta name="author" content="钟智强 (John Melody)" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow" />
-    <meta name="theme-color" content="#0a0a0f" />
+    <meta name="theme-color" content="#09080A" />
 
     <!-- China Search Engines -->
     <meta name="applicable-device" content="pc,mobile" />
@@ -157,13 +157,44 @@
     }
     </script>
 
-    <!-- Preconnect -->
+    <!-- Early Polarity & Locale Hydration (Prevent FOUC) -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('nz-polarity');
+          var root = document.documentElement;
+          if (saved === 'pearl') {
+            root.classList.remove('dark');
+            root.classList.add('light');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#F6F1E7');
+          } else {
+            root.classList.add('dark');
+            root.classList.remove('light');
+          }
+          var lang = localStorage.getItem('nz-locale');
+          if (lang === 'en') {
+            root.lang = 'en';
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Typography (4-Font Nezhahua Editorial Stack) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@400;600;700;900&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Preconnect & Icons -->
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <script type="module" crossorigin src="/assets/index-BAOnKAr-.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/vendor-BkFxWNpJ.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CeTPet_R.css">
+    <script type="module" crossorigin src="/assets/index-czZprXoy.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-a21HBvlc.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-Bc2OeA27.css">
   </head>
   <body>
     <div id="app"></div>

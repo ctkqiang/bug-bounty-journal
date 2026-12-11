@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, nextTick, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCases } from '@/viewmodels/useCases'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { useLocale } from '@/composables/useLocale'
+import { formatFaIcon } from '@/utils/icons'
+import { caseEnOverlays, localizeTag } from '@/i18n/content'
 import type { ReportContent } from '@/models/Case'
 import Prism from 'prismjs'
 import 'prismjs/themes/prism-tomorrow.css'
@@ -22,72 +24,25 @@ import '@/styles/case-detail.css'
 
 const route = useRoute()
 const router = useRouter()
-const { getCaseById } = useCases()
-const { observeElement } = useScrollAnimation()
+const { allCases, getCaseById } = useCases()
+const { locale, isEn, t } = useLocale()
 
 const caseData = computed(() => getCaseById(route.params.id as string))
-
-const heroRef = ref<HTMLElement>()
-const sectionsRef = ref<HTMLElement>()
-const benevolenceRef = ref<HTMLElement>()
+const enOverlay = computed(() =>
+  isEn.value && caseData.value ? caseEnOverlays[caseData.value.id] : undefined
+)
 const lightboxSrc = ref<string | null>(null)
+const assetBase = import.meta.env.BASE_URL
+
+const resolveAssetUrl = (src: string): string => {
+  if (src.startsWith('http') || src.startsWith('data:')) return src
+  return `${assetBase}${src.replace(/^\/+/, '')}`
+}
 
 const highlightAll = () => {
   nextTick(() => {
     Prism.highlightAll()
   })
-}
-
-const setupObservers = () => {
-  nextTick(() => {
-    if (heroRef.value) observeElement(heroRef.value, () => {})
-    if (benevolenceRef.value) observeElement(benevolenceRef.value, () => {})
-    if (sectionsRef.value) observeElement(sectionsRef.value, () => {})
-    highlightAll()
-  })
-}
-
-onMounted(setupObservers)
-
-watch(() => route.params.id, () => {
-  nextTick(() => {
-    setupObservers()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  })
-})
-
-watch(sectionsRef, (el) => {
-  if (el) observeElement(el, () => {})
-})
-
-watch(heroRef, (el) => {
-  if (el) observeElement(el, () => {})
-})
-
-watch(benevolenceRef, (el) => {
-  if (el) observeElement(el, () => {})
-})
-
-const goBack = () => {
-  router.push({ name: 'home' })
-}
-
-const severityIcon: Record<string, string> = {
-  critical: 'fas fa-skull-crossbones',
-  high: 'fas fa-fire',
-  medium: 'fas fa-triangle-exclamation',
-  low: 'fas fa-info-circle'
-}
-
-const severityCn: Record<string, string> = {
-  critical: '严重',
-  high: '高危',
-  medium: '中危',
-  low: '低危'
-}
-
-const sectionNumber = (idx: number): string => {
-  return String(idx + 1).padStart(2, '0')
 }
 
 const prismLang = (lang: string): string => {
@@ -100,33 +55,18 @@ const prismLang = (lang: string): string => {
     yml: 'yaml',
     properties: 'properties',
     'c++': 'cpp',
-    cplusplus: 'cpp',
+    cplusplus: 'cpp'
   }
   return map[lang.toLowerCase()] || lang.toLowerCase()
 }
 
-const assetBase = import.meta.env.BASE_URL
-
-const resolveImageSrc = (src: string): string => {
-  if (src.startsWith('http') || src.startsWith('data:')) return src
-  return `${assetBase}${src.replace(/^\/+/, '')}`
-}
-
-const openLightbox = (src: string) => {
-  lightboxSrc.value = src
-}
-
-const closeLightbox = () => {
-  lightboxSrc.value = null
-}
+const sectionNumber = (idx: number): string => String(idx + 1).padStart(2, '0')
 
 const benevolenceContent = computed(() => {
   if (!caseData.value?.reportSections) return null
   for (const section of caseData.value.reportSections) {
     if (section.contents) {
-      const found = section.contents.find(
-        c => c.type === 'info-box' && c.text.includes('善意')
-      )
+      const found = section.contents.find((c) => c.type === 'info-box' && c.text.includes('善意'))
       if (found && found.type === 'info-box') return found
     }
     if (section.body && section.heading.includes('善意')) {
@@ -138,13 +78,32 @@ const benevolenceContent = computed(() => {
 
 const displaySections = computed(() => {
   if (!caseData.value?.reportSections) return []
-  return caseData.value.reportSections.filter(s => {
+  return caseData.value.reportSections.filter((s) => {
     if (s.contents) {
-      return !s.contents.some(c => c.type === 'info-box' && c.text.includes('善意'))
+      return !s.contents.some((c) => c.type === 'info-box' && c.text.includes('善意'))
     }
     return !(s.body && s.heading.includes('善意'))
   })
 })
+
+const displayQuote = computed(() => {
+  if (!caseData.value?.researcherQuote) return null
+  if (enOverlay.value?.researcherQuote) return enOverlay.value.researcherQuote
+  return caseData.value.researcherQuote
+})
+
+const adjacentCases = computed(() => {
+  const idx = allCases.value.findIndex((c) => c.id === route.params.id)
+  if (idx === -1) return { prev: null, next: null }
+  return {
+    prev: idx > 0 ? allCases.value[idx - 1] : null,
+    next: idx < allCases.value.length - 1 ? allCases.value[idx + 1] : null
+  }
+})
+
+function caseTitleFor(id: string, fallback: string): string {
+  return isEn.value ? (caseEnOverlays[id]?.title ?? fallback) : fallback
+}
 
 function contentKey(c: ReportContent, idx: number): string {
   return `${c.type}-${idx}`
@@ -154,334 +113,361 @@ async function copyCode(code: string, e: MouseEvent) {
   const btn = e.currentTarget as HTMLButtonElement
   try {
     await navigator.clipboard.writeText(code)
-    btn.textContent = '已复制'
-    btn.classList.add('copied')
+    btn.textContent = t.value.caseDetail.copied
+    btn.classList.add('is-copied')
   } catch {
-    btn.textContent = '复制失败'
-    btn.classList.add('copied')
+    btn.textContent = t.value.caseDetail.copyFail
   }
   setTimeout(() => {
-    btn.textContent = '复制'
-    btn.classList.remove('copied')
-  }, 2000)
+    btn.textContent = t.value.caseDetail.copy
+    btn.classList.remove('is-copied')
+  }, 1800)
 }
+
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && lightboxSrc.value) {
+    lightboxSrc.value = null
+  }
+}
+
+onMounted(() => {
+  highlightAll()
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
+
+watch(
+  () => route.params.id,
+  () => {
+    highlightAll()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+)
 </script>
 
 <template>
-  <div v-if="caseData" class="case-detail">
-    <!-- HERO HEADER -->
-    <section
-      ref="heroRef"
-      class="case-detail-hero scroll-hidden"
-      :data-severity="caseData.severity"
-    >
-      <button class="back-btn" @click="goBack">
-        <i class="fas fa-arrow-left"></i>
-        返回首页
-      </button>
-
-      <div class="hero-content">
-        <h1 class="case-title">
-          <span v-if="caseData.cnvdId" class="case-title-id">{{ caseData.cnvdId }}</span>
-          <span class="case-title-main">{{ caseData.title }}</span>
-        </h1>
-
-        <p class="case-description">{{ caseData.description }}</p>
-
-        <div class="case-badges">
-          <span class="severity-badge" :data-level="caseData.severity">
-            <i :class="severityIcon[caseData.severity]"></i>
-            {{ severityCn[caseData.severity] }}
+  <div v-if="caseData" class="nz-dossier">
+    <section class="nz-page-hero">
+      <div class="nz-container">
+        <div class="nz-dossier__crumb">
+          <button type="button" class="nz-btn nz-btn--outline nz-btn--sm" @click="router.push('/')">
+            <i class="fas fa-arrow-left"></i>
+            <span>{{ t.caseDetail.back }}</span>
+          </button>
+          <span v-if="caseData.cnvdId" class="nz-badge nz-badge--bronze">{{ caseData.cnvdId }}</span>
+          <span class="nz-sev-pill" :data-severity="caseData.severity">
+            <span class="nz-sev-pill__dot"></span>
+            {{ t.severity[caseData.severity] }}
           </span>
-
-          <span v-if="caseData.cvss" class="cvss-badge">
-            <i class="fas fa-chart-line"></i>
+          <span v-if="caseData.cvss" class="nz-badge nz-badge--cinnabar">
             CVSS {{ caseData.cvss.toFixed(1) }}
           </span>
-
-          <span v-if="caseData.cnvdId" class="cnvd-badge">
-            <i class="fas fa-shield-halved"></i>
-            {{ caseData.cnvdId }}
-          </span>
         </div>
 
-        <div class="case-meta-grid">
-          <div class="case-meta-item">
-            <i class="fas fa-calendar-alt"></i>
-            <div class="meta-detail">
-              <span class="meta-label">发现日期</span>
-              <span class="meta-value">{{ caseData.date }}</span>
-            </div>
-          </div>
-          <div class="case-meta-item">
-            <i class="fas fa-crosshairs"></i>
-            <div class="meta-detail">
-              <span class="meta-label">攻击目标</span>
-              <span class="meta-value">{{ caseData.target }}</span>
-            </div>
-          </div>
-          <div class="case-meta-item">
-            <i class="fas fa-map-marker-alt"></i>
-            <div class="meta-detail">
-              <span class="meta-label">所属区域</span>
-              <span class="meta-value">{{ caseData.country }}</span>
-            </div>
-          </div>
-          <div v-if="caseData.framework" class="case-meta-item">
-            <i class="fas fa-layer-group"></i>
-            <div class="meta-detail">
-              <span class="meta-label">技术栈</span>
-              <span class="meta-value">{{ caseData.framework }}</span>
-            </div>
-          </div>
-        </div>
+        <h1 class="nz-h1 nz-dossier__title">{{ enOverlay?.title ?? caseData.title }}</h1>
+        <p class="nz-dossier__desc">{{ enOverlay?.description ?? caseData.description }}</p>
 
-        <div v-if="caseData.tags.length > 0" class="case-tags">
-          <span v-for="tag in caseData.tags" :key="tag.label" class="case-tag" :data-color="tag.color">
-            <i :class="tag.icon"></i>
-            {{ tag.label }}
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <!-- BENEVOLENCE STATEMENT -->
-    <div
-      v-if="benevolenceContent"
-      ref="benevolenceRef"
-      class="benevolence-box scroll-hidden"
-    >
-      <div class="benevolence-icon">
-        <i :class="benevolenceContent.icon || 'fas fa-heart'"></i>
-      </div>
-      <div class="benevolence-text">
-        <strong>善意声明</strong>
-        <p>{{ benevolenceContent.text }}</p>
-      </div>
-    </div>
-
-    <!-- TABLE OF CONTENTS -->
-    <nav v-if="displaySections.length > 3" class="toc-card">
-      <h3 class="toc-title">
-        <i class="fas fa-list-ol"></i>
-        报告目录
-      </h3>
-      <ol class="toc-list">
-        <li v-for="(section, sIdx) in displaySections" :key="sIdx" class="toc-item">
-          <a :href="`#section-${sIdx}`" class="toc-link">
-            <span class="toc-num">{{ sectionNumber(sIdx) }}</span>
-            {{ section.heading }}
-          </a>
-        </li>
-      </ol>
-    </nav>
-
-    <!-- REPORT SECTIONS -->
-    <section
-      v-if="displaySections.length > 0"
-      ref="sectionsRef"
-      class="report-sections scroll-hidden"
-    >
-      <article
-        v-for="(section, sIdx) in displaySections"
-        :key="sIdx"
-        :id="`section-${sIdx}`"
-        class="report-section"
-        :data-accent="section.accent || 'fire'"
-      >
-        <div class="section-header">
-          <span class="section-number">{{ sectionNumber(sIdx) }}</span>
-          <h2 class="report-heading">
-            <span class="report-heading-icon">
-              <i :class="section.icon || 'fas fa-chevron-right'"></i>
+        <div class="nz-dossier__specs">
+          <div class="nz-dossier__spec">
+            <span class="nz-dossier__spec-k">{{ t.caseDetail.discovered }}</span>
+            <span class="nz-dossier__spec-v">
+              {{ caseData.date }}
+              <template v-if="caseData.updatedDate"> ({{ t.caseDetail.revised }} {{ caseData.updatedDate }})</template>
             </span>
-            {{ section.heading }}
-          </h2>
+          </div>
+          <div class="nz-dossier__spec">
+            <span class="nz-dossier__spec-k">{{ t.caseDetail.target }}</span>
+            <span class="nz-dossier__spec-v">{{ enOverlay?.target ?? caseData.target }}</span>
+          </div>
+          <div class="nz-dossier__spec">
+            <span class="nz-dossier__spec-k">{{ t.caseDetail.region }}</span>
+            <span class="nz-dossier__spec-v">{{ enOverlay?.country ?? caseData.country }}</span>
+          </div>
+          <div v-if="caseData.framework" class="nz-dossier__spec">
+            <span class="nz-dossier__spec-k">{{ t.caseDetail.stack }}</span>
+            <span class="nz-dossier__spec-v">{{ caseData.framework }}</span>
+          </div>
         </div>
 
-        <div class="report-contents">
-          <!-- NEW FORMAT: contents array -->
-          <template v-if="section.contents && section.contents.length > 0">
-            <template v-for="(content, cIdx) in section.contents" :key="contentKey(content, cIdx)">
-              <!-- PARAGRAPH -->
-              <p v-if="content.type === 'paragraph'" class="report-body">
-                {{ content.text }}
-              </p>
+        <div v-if="caseData.cnvdLifecycle" class="nz-dossier__lifecycle">
+          <span class="seal-stamp seal-stamp--mini">CNVD</span>
+          <span v-if="caseData.cnvdLifecycle.published">{{ t.caseDetail.cnvdPublished }}<strong>{{ caseData.cnvdLifecycle.published }}</strong></span>
+          <span v-if="caseData.cnvdLifecycle.submitted">{{ t.caseDetail.cnvdSubmitted }}<strong>{{ caseData.cnvdLifecycle.submitted }}</strong></span>
+          <span v-if="caseData.cnvdLifecycle.archived">{{ t.caseDetail.cnvdArchived }}<strong>{{ caseData.cnvdLifecycle.archived }}</strong></span>
+          <span v-if="caseData.cnvdLifecycle.vector" class="nz-dossier__vector">{{ caseData.cnvdLifecycle.vector }}</span>
+        </div>
 
-              <!-- SUBHEADING -->
-              <h3 v-else-if="content.type === 'subheading'" class="report-subheading">
-                <span class="subheading-bar"></span>
-                {{ content.text }}
-              </h3>
+        <div v-if="caseData.tags.length > 0" class="nz-dossier__tags">
+          <span v-for="tag in caseData.tags" :key="tag.label" class="nz-badge nz-badge--muted">
+            <i :class="formatFaIcon(tag.icon)"></i>
+            {{ localizeTag(tag.label, locale, caseData.id) }}
+          </span>
+        </div>
+      </div>
+    </section>
 
-              <!-- CODE BLOCK WITH SYNTAX HIGHLIGHTING -->
-              <div v-else-if="content.type === 'code'" class="code-block">
-                <div class="code-block-header">
-                  <div class="code-dots">
-                    <span class="code-dot"></span>
-                    <span class="code-dot"></span>
-                    <span class="code-dot"></span>
-                  </div>
-                  <span class="code-lang">{{ content.language }}</span>
-                  <button
-                    class="code-copy-btn"
-                    title="复制代码"
-                    @click="(e) => copyCode(content.code, e as MouseEvent)"
-                  >复制</button>
+    <section class="nz-band nz-band--compact">
+      <div class="nz-container nz-dossier__layout">
+        <aside class="nz-dossier__aside">
+          <div v-if="displaySections.length > 0" class="nz-card nz-toc-box">
+            <div class="nz-toc-box__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.caseDetail.tocTitle }}</span>
+              <span class="seal-stamp seal-stamp--mini">{{ t.caseDetail.tocSeal }}</span>
+            </div>
+            <ol class="nz-toc-list">
+              <li v-for="(section, sIdx) in displaySections" :key="sIdx">
+                <a :href="`#section-${sIdx}`" class="nz-toc-link">
+                  <span class="nz-toc-num">{{ sectionNumber(sIdx) }}</span>
+                  <span>{{ section.heading }}</span>
+                </a>
+              </li>
+            </ol>
+          </div>
+
+          <div v-if="caseData.attachments && caseData.attachments.length > 0" class="nz-card nz-attach-box">
+            <div class="nz-toc-box__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.caseDetail.attachmentsTitle }}</span>
+              <span class="nz-badge nz-badge--bronze">{{ caseData.attachments.length }}</span>
+            </div>
+            <div class="nz-attach-list">
+              <a
+                v-for="att in caseData.attachments"
+                :key="att.url"
+                :href="resolveAssetUrl(att.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                class="nz-attach-item"
+              >
+                <i :class="att.type === 'pdf' ? 'fas fa-file-pdf' : 'fas fa-file-lines'"></i>
+                <div class="nz-attach-item__body">
+                  <span class="nz-attach-item__name">{{ att.label }}</span>
+                  <span v-if="att.description" class="nz-attach-item__desc">{{ att.description }}</span>
                 </div>
-                <pre><code :class="`language-${prismLang(content.language)}`">{{ content.code }}</code></pre>
-              </div>
+                <i class="fas fa-download nz-attach-item__dl"></i>
+              </a>
+            </div>
+          </div>
 
-              <!-- LIST -->
-              <ul v-else-if="content.type === 'list'" class="report-list">
-                <li v-for="(item, li) in content.items" :key="li">
-                  <span class="list-marker"></span>
-                  <span class="list-text">{{ item }}</span>
-                </li>
-              </ul>
+          <div v-if="caseData.references && caseData.references.length > 0" class="nz-card nz-attach-box">
+            <div class="nz-toc-box__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.caseDetail.referencesTitle }}</span>
+            </div>
+            <div class="nz-ref-list">
+              <a
+                v-for="refItem in caseData.references"
+                :key="refItem.url"
+                :href="refItem.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="nz-ref-link"
+              >
+                <span>{{ refItem.label }}</span>
+                <i class="fas fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+          </div>
+        </aside>
 
-              <!-- TABLE -->
-              <div v-else-if="content.type === 'table'" class="report-table-wrap">
-                <table class="report-table">
-                  <thead>
-                    <tr>
-                      <th v-for="(h, hi) in content.headers" :key="hi">{{ h }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, ri) in content.rows" :key="ri">
-                      <td v-for="(cell, ci) in row" :key="ci">{{ cell }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+        <div class="nz-dossier__main">
+          <div v-if="t.caseDetail.archivalNotice" class="nz-callout nz-callout--pearl">
+            <div class="nz-callout__label">
+              <i class="fas fa-language"></i>
+              <span>Bilingual Archival Note</span>
+            </div>
+            <p class="nz-callout__text">{{ t.caseDetail.archivalNotice }}</p>
+          </div>
 
-              <!-- IMAGE -->
-              <figure v-else-if="content.type === 'image'" class="report-image-wrap">
-                <img
-                  :src="resolveImageSrc(content.src)"
-                  :alt="content.alt || ''"
-                  class="report-image"
-                  loading="lazy"
-                  @click="openLightbox(resolveImageSrc(content.src))"
-                />
-                <figcaption v-if="content.caption" class="report-image-caption">
-                  {{ content.caption }}
-                </figcaption>
-              </figure>
+          <div v-if="benevolenceContent" class="nz-callout nz-callout--cinnabar">
+            <div class="nz-callout__label">
+              <span class="seal-stamp seal-stamp--mini">{{ t.caseDetail.disclosureSeal }}</span>
+              <span>{{ t.caseDetail.disclosureTitle }}</span>
+            </div>
+            <p class="nz-callout__text">{{ benevolenceContent.text }}</p>
+          </div>
 
-              <!-- INFO BOX -->
-              <div v-else-if="content.type === 'info-box'" class="callout callout-info">
-                <div class="callout-icon">
-                  <i :class="content.icon || 'fas fa-info-circle'"></i>
-                </div>
-                <div class="callout-content">{{ content.text }}</div>
-              </div>
+          <blockquote v-if="displayQuote" class="nz-quote-card">
+            <div class="nz-eyebrow" style="margin-bottom: 0.5rem">{{ t.caseDetail.researcherNoteEyebrow }}</div>
+            <p class="nz-quote-card__text">“{{ displayQuote.quote }}”</p>
+            <ul class="nz-quote-card__points">
+              <li v-for="(pt, pi) in displayQuote.points" :key="pi">{{ pt }}</li>
+            </ul>
+          </blockquote>
 
-              <!-- WARNING BOX -->
-              <div v-else-if="content.type === 'warning-box'" class="callout callout-warning">
-                <div class="callout-icon">
-                  <i :class="content.icon || 'fas fa-exclamation-triangle'"></i>
-                </div>
-                <div class="callout-content">{{ content.text }}</div>
-              </div>
-
-              <!-- SUCCESS BOX -->
-              <div v-else-if="content.type === 'success-box'" class="callout callout-success">
-                <div class="callout-icon">
-                  <i :class="content.icon || 'fas fa-check-circle'"></i>
-                </div>
-                <div class="callout-content">{{ content.text }}</div>
-              </div>
-
-              <!-- IMPACT GRID -->
-              <div v-else-if="content.type === 'impact-grid'" class="impact-grid">
-                <div
-                  v-for="(card, ci) in content.cards"
-                  :key="ci"
-                  class="impact-card"
-                  :data-color="card.color || 'fire'"
-                >
-                  <div class="impact-card-icon">
-                    <i :class="card.icon"></i>
-                  </div>
-                  <h4 class="impact-card-title">{{ card.title }}</h4>
-                  <p class="impact-card-desc">{{ card.desc }}</p>
-                </div>
-              </div>
-
-              <!-- CONCLUSION -->
-              <div v-else-if="content.type === 'conclusion'" class="conclusion-box">
-                <div class="conclusion-glow"></div>
-                <h3 class="conclusion-title">
-                  <i class="fas fa-flag-checkered"></i>
-                  {{ content.title }}
-                </h3>
-                <p class="conclusion-text">{{ content.text }}</p>
-              </div>
-            </template>
-          </template>
-
-          <!-- OLD FORMAT: body + codeBlock + listItems (backward compatible) -->
-          <template v-else>
-            <p v-if="section.body" class="report-body">{{ section.body }}</p>
-
-            <div v-if="section.codeBlock" class="code-block">
-              <div class="code-block-header">
-                <div class="code-dots">
-                  <span class="code-dot"></span>
-                  <span class="code-dot"></span>
-                  <span class="code-dot"></span>
-                </div>
-                <span v-if="section.codeLang" class="code-lang">{{ section.codeLang }}</span>
-                <button
-                  v-if="section.codeBlock"
-                  class="code-copy-btn"
-                  title="复制代码"
-                  @click="(e) => copyCode(section.codeBlock!, e as MouseEvent)"
-                >复制</button>
-              </div>
-              <pre><code :class="section.codeLang ? `language-${prismLang(section.codeLang)}` : ''">{{ section.codeBlock }}</code></pre>
+          <article
+            v-for="(section, sIdx) in displaySections"
+            :key="sIdx"
+            :id="`section-${sIdx}`"
+            class="nz-card nz-report-section"
+          >
+            <div class="nz-report-section__head">
+              <span class="nz-report-section__num">{{ sectionNumber(sIdx) }}</span>
+              <h2 class="nz-report-section__title">{{ section.heading }}</h2>
             </div>
 
-            <ul v-if="section.listItems && section.listItems.length > 0" class="report-list">
-              <li v-for="(item, li) in section.listItems" :key="li">
-                <span class="list-marker"></span>
-                <span class="list-text">{{ item }}</span>
-              </li>
-            </ul>
-          </template>
+            <div class="nz-report-section__body">
+              <template v-if="section.contents && section.contents.length > 0">
+                <template v-for="(content, cIdx) in section.contents" :key="contentKey(content, cIdx)">
+                  <p v-if="content.type === 'paragraph'" class="nz-prose-p">{{ content.text }}</p>
+
+                  <h3 v-else-if="content.type === 'subheading'" class="nz-prose-h3">
+                    {{ content.text }}
+                  </h3>
+
+                  <div v-else-if="content.type === 'code'" class="nz-code-block">
+                    <div class="nz-code-block__head">
+                      <span class="nz-code-block__lang">{{ content.language }}</span>
+                      <button
+                        type="button"
+                        class="nz-code-block__copy"
+                        @click="(e) => copyCode(content.code, e as MouseEvent)"
+                      >
+                        {{ t.caseDetail.copy }}
+                      </button>
+                    </div>
+                    <pre><code :class="`language-${prismLang(content.language)}`">{{ content.code }}</code></pre>
+                  </div>
+
+                  <ul v-else-if="content.type === 'list'" class="nz-prose-list">
+                    <li v-for="(item, li) in content.items" :key="li">{{ item }}</li>
+                  </ul>
+
+                  <div v-else-if="content.type === 'table'" class="nz-table-wrap">
+                    <table class="nz-table">
+                      <thead>
+                        <tr>
+                          <th v-for="(h, hi) in content.headers" :key="hi">{{ h }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(row, ri) in content.rows" :key="ri">
+                          <td v-for="(cell, ci) in row" :key="ci">{{ cell }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <figure v-else-if="content.type === 'image'" class="nz-figure">
+                    <img
+                      :src="resolveAssetUrl(content.src)"
+                      :alt="content.alt || ''"
+                      loading="lazy"
+                      @click="lightboxSrc = resolveAssetUrl(content.src)"
+                    />
+                    <figcaption v-if="content.caption">{{ content.caption }}</figcaption>
+                  </figure>
+
+                  <div v-else-if="content.type === 'info-box'" class="nz-callout nz-callout--pearl">
+                    <div class="nz-callout__label">
+                      <i :class="formatFaIcon(content.icon, 'fas fa-circle-info')"></i>
+                      <span>{{ t.caseDetail.tipLabel }}</span>
+                    </div>
+                    <p class="nz-callout__text">{{ content.text }}</p>
+                  </div>
+
+                  <div v-else-if="content.type === 'warning-box'" class="nz-callout nz-callout--cinnabar">
+                    <div class="nz-callout__label">
+                      <i :class="formatFaIcon(content.icon, 'fas fa-triangle-exclamation')"></i>
+                      <span>{{ t.caseDetail.warnLabel }}</span>
+                    </div>
+                    <p class="nz-callout__text">{{ content.text }}</p>
+                  </div>
+
+                  <div v-else-if="content.type === 'success-box'" class="nz-callout nz-callout--jade">
+                    <div class="nz-callout__label">
+                      <i :class="formatFaIcon(content.icon, 'fas fa-circle-check')"></i>
+                      <span>{{ t.caseDetail.successLabel }}</span>
+                    </div>
+                    <p class="nz-callout__text">{{ content.text }}</p>
+                  </div>
+
+                  <div v-else-if="content.type === 'impact-grid'" class="nz-impact-grid">
+                    <div v-for="(card, ci) in content.cards" :key="ci" class="nz-impact-card">
+                      <div class="nz-impact-card__head">
+                        <i :class="formatFaIcon(card.icon, 'fas fa-shield-halved')"></i>
+                        <h4>{{ card.title }}</h4>
+                      </div>
+                      <p>{{ card.desc }}</p>
+                    </div>
+                  </div>
+
+                  <div v-else-if="content.type === 'conclusion'" class="nz-conclusion">
+                    <div class="nz-eyebrow" style="margin-bottom: 0.45rem">{{ t.caseDetail.conclusionEyebrow }}</div>
+                    <h3>{{ content.title }}</h3>
+                    <p>{{ content.text }}</p>
+                  </div>
+                </template>
+              </template>
+
+              <template v-else>
+                <p v-if="section.body" class="nz-prose-p">{{ section.body }}</p>
+                <div v-if="section.codeBlock" class="nz-code-block">
+                  <div class="nz-code-block__head">
+                    <span class="nz-code-block__lang">{{ section.codeLang || 'text' }}</span>
+                    <button
+                      type="button"
+                      class="nz-code-block__copy"
+                      @click="(e) => copyCode(section.codeBlock!, e as MouseEvent)"
+                    >
+                      {{ t.caseDetail.copy }}
+                    </button>
+                  </div>
+                  <pre><code :class="section.codeLang ? `language-${prismLang(section.codeLang)}` : ''">{{ section.codeBlock }}</code></pre>
+                </div>
+                <ul v-if="section.listItems && section.listItems.length > 0" class="nz-prose-list">
+                  <li v-for="(item, li) in section.listItems" :key="li">{{ item }}</li>
+                </ul>
+              </template>
+            </div>
+          </article>
+
+          <nav class="nz-dossier__pager" aria-label="Adjacent Dossiers">
+            <RouterLink
+              v-if="adjacentCases.prev"
+              :to="`/case/${adjacentCases.prev.id}`"
+              class="nz-card nz-card--interactive nz-pager-card"
+            >
+              <span class="nz-pager-card__dir"><i class="fas fa-arrow-left"></i> {{ t.caseDetail.prevCase }}</span>
+              <span class="nz-pager-card__title">{{ caseTitleFor(adjacentCases.prev.id, adjacentCases.prev.title) }}</span>
+            </RouterLink>
+            <div v-else></div>
+
+            <RouterLink
+              v-if="adjacentCases.next"
+              :to="`/case/${adjacentCases.next.id}`"
+              class="nz-card nz-card--interactive nz-pager-card nz-pager-card--right"
+            >
+              <span class="nz-pager-card__dir">{{ t.caseDetail.nextCase }} <i class="fas fa-arrow-right"></i></span>
+              <span class="nz-pager-card__title">{{ caseTitleFor(adjacentCases.next.id, adjacentCases.next.title) }}</span>
+            </RouterLink>
+          </nav>
         </div>
-      </article>
-    </section>
-
-    <!-- FALLBACK -->
-    <section v-else class="callout callout-info">
-      <div class="callout-icon">
-        <i class="fas fa-info-circle"></i>
       </div>
-      <div class="callout-content">{{ caseData.description }}</div>
     </section>
 
-    <!-- LIGHTBOX -->
     <Teleport to="body">
-      <div v-if="lightboxSrc" class="lightbox" @click="closeLightbox">
-        <img :src="lightboxSrc" class="lightbox-img" />
-        <button class="lightbox-close" @click="closeLightbox">
-          <i class="fas fa-times"></i>
+      <div v-if="lightboxSrc" class="nz-lightbox" @click="lightboxSrc = null">
+        <img :src="lightboxSrc" class="nz-lightbox__img" alt="Evidence Preview" @click.stop />
+        <button type="button" class="nz-lightbox__close" aria-label="Close Preview" @click="lightboxSrc = null">
+          <i class="fas fa-xmark"></i>
         </button>
       </div>
     </Teleport>
   </div>
 
-  <!-- 404 NOT FOUND -->
-  <div v-else class="case-not-found">
-    <i class="fas fa-ghost not-found-icon"></i>
-    <h2 class="not-found-title">案例未找到</h2>
-    <p class="not-found-desc">漏洞案例 <code>{{ route.params.id }}</code> 不存在或已被移除</p>
-    <RouterLink :to="{ name: 'home' }" class="not-found-link">
-      <i class="fas fa-home"></i>
-      返回首页
-    </RouterLink>
+  <div v-else class="nz-page-hero">
+    <div class="nz-container">
+      <div class="nz-empty">
+        <div class="nz-empty__icon"><i class="fas fa-file-circle-xmark"></i></div>
+        <h2 class="nz-h2" style="margin-bottom: 0.75rem">{{ t.caseDetail.notFoundTitle }}</h2>
+        <p class="nz-lead" style="margin-bottom: 1.5rem">
+          {{ t.caseDetail.notFoundDescPrefix }} <code>{{ route.params.id }}</code> {{ t.caseDetail.notFoundDescSuffix }}
+        </p>
+        <RouterLink to="/" class="nz-btn nz-btn--primary">{{ t.caseDetail.back }}</RouterLink>
+      </div>
+    </div>
   </div>
 </template>

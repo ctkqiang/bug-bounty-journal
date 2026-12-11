@@ -1,472 +1,639 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { animate, createTimeline, stagger, svg } from 'animejs'
 import { useCases } from '@/viewmodels/useCases'
 import { useSkills } from '@/viewmodels/useSkills'
 import { useTutorials } from '@/viewmodels/useTutorials'
 import { useProjects } from '@/viewmodels/useProjects'
 import { useBlog } from '@/viewmodels/useBlog'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { usePolarity } from '@/composables/usePolarity'
+import { useLocale } from '@/composables/useLocale'
+import { useAnimeReveal } from '@/composables/useAnimeReveal'
+import { formatFaIcon } from '@/utils/icons'
+import {
+  skillCategoryEnTitles,
+  skillNameEnMap,
+  tutorialEnOverlays,
+  blogEnOverlays,
+  localizeTag
+} from '@/i18n/content'
 import CaseCard from '@/components/CaseCard.vue'
+import ProjectCard from '@/components/ProjectCard.vue'
+import RelicGlyph, { type RelicKind } from '@/components/RelicGlyph.vue'
 import type { Severity } from '@/models/Case'
 import '@/styles/home.css'
 
 const { stats, searchQuery, severityFilter, filteredCases } = useCases()
 const { skillCategories, activeCategoryId, activeCategory, setActiveCategory } = useSkills()
-const { allTutorials, levelLabel } = useTutorials()
-const { displayedProjects } = useProjects()
+const { allTutorials } = useTutorials()
+const { stats: projectStats, displayedProjects } = useProjects()
 const { allPosts } = useBlog()
-const { observeElement } = useScrollAnimation()
+const { polarity } = usePolarity()
+const { locale, isEn, t } = useLocale()
 
-const heroRef = ref<HTMLElement>()
-const statsRef = ref<HTMLElement>()
-const casesRef = ref<HTMLElement>()
-const skillsRef = ref<HTMLElement>()
-const tutorialsRef = ref<HTMLElement>()
-const projectsRef = ref<HTMLElement>()
-const blogRef = ref<HTMLElement>()
-const ctaRef = ref<HTMLElement>()
+const pageRef = ref<HTMLElement>()
+const ringGroupRef = ref<SVGGElement | null>(null)
+const burstGroupRef = ref<SVGGElement | null>(null)
+const assetBase = import.meta.env.BASE_URL
 
-const heroStats = [
-  { label: '年经验', value: '12+', icon: 'fas fa-calendar-check' },
-  { label: '安全案例', value: String(stats.value.total), icon: 'fas fa-bug' },
-  { label: 'GitHub Stars', value: '400+', icon: 'fas fa-star' },
-  { label: '开源仓库', value: '30+', icon: 'fas fa-code-branch' }
-]
+useAnimeReveal(pageRef)
 
-const statCards: { key: string; label: string; value: number; icon: string; color: string; pct: number }[] = [
-  { key: 'total', label: '总案例', value: stats.value.total, icon: 'fas fa-shield-halved', color: 'gold', pct: 100 },
-  { key: 'critical', label: '严重漏洞', value: stats.value.critical, icon: 'fas fa-skull-crossbones', color: 'critical', pct: stats.value.total ? (stats.value.critical / stats.value.total) * 100 : 0 },
-  { key: 'high', label: '高危漏洞', value: stats.value.high, icon: 'fas fa-fire', color: 'high', pct: stats.value.total ? (stats.value.high / stats.value.total) * 100 : 0 },
-  { key: 'medium', label: '中危漏洞', value: stats.value.medium, icon: 'fas fa-triangle-exclamation', color: 'medium', pct: stats.value.total ? (stats.value.medium / stats.value.total) * 100 : 0 }
-]
+const heroTitleWords = computed(() =>
+  t.value.home.heroTitle.split(' ').map((word) => Array.from(word))
+)
 
-const severityOptions: { value: Severity | 'all'; label: string; icon: string }[] = [
-  { value: 'all', label: '全部', icon: 'fas fa-layer-group' },
-  { value: 'critical', label: '严重', icon: 'fas fa-skull-crossbones' },
-  { value: 'high', label: '高危', icon: 'fas fa-fire' },
-  { value: 'medium', label: '中危', icon: 'fas fa-triangle-exclamation' },
-  { value: 'low', label: '低危', icon: 'fas fa-info-circle' }
-]
+const telemetryItems = computed(() => [
+  {
+    label: t.value.home.telemetry.casesLabel,
+    value: String(stats.value.total).padStart(2, '0'),
+    sub: t.value.home.telemetry.casesSub
+  },
+  {
+    label: t.value.home.telemetry.highLabel,
+    value: String(stats.value.critical + stats.value.high).padStart(2, '0'),
+    sub: t.value.home.telemetry.highSub
+  },
+  {
+    label: t.value.home.telemetry.reposLabel,
+    value: `${projectStats.value.originalRepos}+`,
+    sub: `${projectStats.value.totalRepos} ${t.value.home.telemetry.reposSubSuffix}`
+  },
+  {
+    label: t.value.home.telemetry.starsLabel,
+    value: `${projectStats.value.totalStars}+`,
+    sub: t.value.home.telemetry.starsSub
+  }
+])
+
+const severityOptions = computed<{ value: Severity | 'all'; label: string }[]>(() => [
+  { value: 'all', label: t.value.home.archive.sevAll },
+  { value: 'critical', label: t.value.home.archive.sevCritical },
+  { value: 'high', label: t.value.home.archive.sevHigh },
+  { value: 'medium', label: t.value.home.archive.sevMedium },
+  { value: 'low', label: t.value.home.archive.sevLow }
+])
+
+const spotlightCase = computed(() => {
+  if (searchQuery.value || severityFilter.value !== 'all') return null
+  return filteredCases.value[0] ?? null
+})
+
+const gridCases = computed(() => {
+  if (spotlightCase.value) return filteredCases.value.slice(1)
+  return filteredCases.value
+})
 
 const topProjects = computed(() => displayedProjects.value.slice(0, 6))
 const latestPosts = computed(() => allPosts.value.slice(0, 3))
 
-const servicesList = [
-  { name: '渗透测试', icon: 'fas fa-user-secret', desc: '全方位 Web/移动/云渗透测试服务' },
-  { name: '安全审计', icon: 'fas fa-clipboard-check', desc: '代码审计、配置审计、架构审计' },
-  { name: '漏洞挖掘', icon: 'fas fa-bomb', desc: '专业漏洞挖掘与 PoC 验证' },
-  { name: '红队评估', icon: 'fas fa-crosshairs', desc: '模拟真实攻击的红队作战评估' }
-]
+const serviceGlyphs: RelicKind[] = ['spear', 'qiankun', 'cauldron', 'wheels']
 
 const scrollToSection = (selector: string) => {
   const el = document.querySelector(selector)
   if (el) el.scrollIntoView({ behavior: 'smooth' })
 }
 
+let ambientAnims: Array<{ pause?: () => void }> = []
+
+function triggerLotusBurst() {
+  if (!burstGroupRef.value) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const rays = burstGroupRef.value.querySelectorAll('.hero-burst-ray')
+  if (rays.length === 0) return
+  try {
+    animate(svg.createDrawable(rays), {
+      draw: ['0 0', '0 1', '1 1'],
+      opacity: [0, 0.85, 0],
+      duration: 900,
+      delay: stagger(35),
+      ease: 'out(3)'
+    })
+  } catch {
+    // ignore svg draw fallback
+  }
+}
+
 onMounted(() => {
-  if (heroRef.value) observeElement(heroRef.value, () => {})
-  if (statsRef.value) observeElement(statsRef.value, () => {})
-  if (casesRef.value) observeElement(casesRef.value, () => {})
-  if (skillsRef.value) observeElement(skillsRef.value, () => {})
-  if (tutorialsRef.value) observeElement(tutorialsRef.value, () => {})
-  if (projectsRef.value) observeElement(projectsRef.value, () => {})
-  if (blogRef.value) observeElement(blogRef.value, () => {})
-  if (ctaRef.value) observeElement(ctaRef.value, () => {})
+  nextTick(() => {
+    if (typeof window === 'undefined') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    try {
+      const tl = createTimeline({ defaults: { ease: 'out(4)' } })
+      const ringEls = document.querySelectorAll('.hero-ring-draw')
+      const sashEls = document.querySelectorAll('.hero-sash-draw')
+      const charEls = document.querySelectorAll('.hero-title-char')
+      const metaEls = document.querySelectorAll('.hero-stagger')
+
+      if (ringEls.length > 0) {
+        tl.add(svg.createDrawable(ringEls), {
+          draw: ['0 0', '0 1'],
+          duration: 1400,
+          delay: stagger(140)
+        }, 0)
+      }
+      if (sashEls.length > 0) {
+        tl.add(svg.createDrawable(sashEls), {
+          draw: ['0 0', '0 1'],
+          duration: 1550,
+          ease: 'inOut(3)'
+        }, 120)
+      }
+      if (charEls.length > 0) {
+        tl.add(charEls, {
+          translateY: [28, 0],
+          opacity: [0, 1],
+          duration: 760,
+          delay: stagger(40)
+        }, 140)
+      }
+      if (metaEls.length > 0) {
+        tl.add(metaEls, {
+          translateY: [16, 0],
+          opacity: [0, 1],
+          duration: 640,
+          delay: stagger(80)
+        }, 280)
+      }
+
+      if (ringGroupRef.value) {
+        ambientAnims.push(
+          animate(ringGroupRef.value, {
+            rotate: [0, 360],
+            duration: 64000,
+            loop: true,
+            ease: 'linear'
+          })
+        )
+      }
+
+      const sashTrack = document.querySelector('#hero-sash-track')
+      const sashOrb = document.querySelector('.hero-sash-orb')
+      if (sashTrack && sashOrb) {
+        ambientAnims.push(
+          animate(sashOrb, {
+            ...svg.createMotionPath('#hero-sash-track'),
+            duration: 9500,
+            loop: true,
+            ease: 'inOut(2)'
+          })
+        )
+      }
+    } catch {
+      document.querySelectorAll<HTMLElement>('.hero-title-char, .hero-stagger').forEach((el) => {
+        el.style.opacity = '1'
+        el.style.transform = 'none'
+      })
+    }
+  })
+})
+
+onUnmounted(() => {
+  ambientAnims.forEach((a) => a.pause?.())
+  ambientAnims = []
 })
 </script>
 
 <template>
-  <div class="home-view">
+  <div ref="pageRef" class="nz-home">
     <!-- HERO -->
-    <section ref="heroRef" class="home-hero scroll-hidden">
-      <span class="hero-badge">
-        <i class="fas fa-fire"></i>
-        NEZHA SECURITY
-      </span>
-      <h1 class="hero-title">哪吒网络安全</h1>
-      <p class="hero-subtitle">魔童漏洞案例库 · 专注网络安全，守护数字世界</p>
-      <p class="hero-tagline">
-        <strong>钟智强</strong> 安全研究档案 — 以魔童之火，照亮暗网漏洞
-      </p>
-
-      <div class="hero-stats-row">
-        <div
-          v-for="(item, idx) in heroStats"
-          :key="item.label"
-          class="hero-stat-item"
-          :style="{ animationDelay: `${idx * 0.1}s` }"
-        >
-          <i :class="item.icon" class="hero-stat-icon"></i>
-          <span class="hero-stat-value">{{ item.value }}</span>
-          <span class="hero-stat-label">{{ item.label }}</span>
-        </div>
-      </div>
-
-      <div class="hero-cta-row">
-        <button class="hero-cta-btn hero-cta-btn--primary" @click="scrollToSection('.home-cases')">
-          <i class="fas fa-bug"></i>
-          浏览案例库
-        </button>
-        <router-link to="/projects" class="hero-cta-btn hero-cta-btn--secondary">
-          <i class="fab fa-github"></i>
-          查看开源项目
-        </router-link>
-      </div>
-
-      <div class="hero-flames">
-        <span class="hero-flame"></span>
-        <span class="hero-flame"></span>
-        <span class="hero-flame"></span>
-        <span class="hero-flame"></span>
-        <span class="hero-flame"></span>
-      </div>
-    </section>
-
-    <!-- STATS -->
-    <section ref="statsRef" class="home-stats scroll-hidden">
-      <div
-        v-for="(card, idx) in statCards"
-        :key="card.key"
-        class="stat-card"
-        :data-color="card.color"
-        :style="{ animationDelay: `${idx * 0.1}s` }"
-      >
-        <div class="stat-card-header">
-          <div class="stat-card-icon">
-            <i :class="card.icon"></i>
-          </div>
-          <span class="stat-card-label">{{ card.label }}</span>
-        </div>
-        <div class="stat-card-value">{{ card.value }}</div>
-        <div class="stat-bar">
-          <div
-            class="stat-bar-fill"
-            :style="{ '--target-width': `${card.pct}%`, width: `${card.pct}%` }"
-          ></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- CONTROLS -->
-    <div class="home-controls">
-      <div class="search-wrapper">
-        <i class="fas fa-search search-icon"></i>
-        <input
-          v-model="searchQuery"
-          type="text"
-          class="search-input"
-          placeholder="搜索漏洞案例、标签、目标..."
+    <section class="nz-hero" @click="triggerLotusBurst">
+      <div class="nz-hero__backdrop" aria-hidden="true">
+        <img
+          :src="`${assetBase}images/hero-ink.jpg`"
+          alt=""
+          class="nz-hero__art"
+          :class="polarity === 'demon' ? 'is-demon' : 'is-pearl'"
         />
-      </div>
-      <div class="severity-filters">
-        <button
-          v-for="opt in severityOptions"
-          :key="opt.value"
-          class="severity-btn"
-          :data-severity="opt.value"
-          :class="{ active: severityFilter === opt.value }"
-          @click="severityFilter = opt.value"
-        >
-          <i :class="opt.icon"></i>
-          {{ opt.label }}
-        </button>
-      </div>
-    </div>
-
-    <!-- CASES GRID -->
-    <section ref="casesRef" class="home-cases scroll-hidden">
-      <div class="section-header">
-        <i class="fas fa-bug"></i>
-        <h2 class="section-title">漏洞案例</h2>
-        <span class="section-count">{{ filteredCases.length }} 项</span>
-      </div>
-      <p class="section-subtitle">
-        真实渗透测试中发现的安全漏洞 — 每一个案例都包含完整的技术分析、PoC 验证与修复建议
-      </p>
-      <div v-if="filteredCases.length > 0" class="cases-grid">
         <div
-          v-for="(caseItem, idx) in filteredCases"
-          :key="caseItem.id"
-          class="case-item"
-          :style="{ animationDelay: `${idx * 0.08}s` }"
+          class="nz-hero__vignette-h"
+          :class="polarity === 'demon' ? 'is-demon' : 'is-pearl'"
+        ></div>
+        <div
+          class="nz-hero__vignette-b"
+          :class="polarity === 'demon' ? 'is-demon' : 'is-pearl'"
+        ></div>
+
+        <svg
+          viewBox="0 0 1440 820"
+          fill="none"
+          class="nz-hero__svg"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
         >
-          <CaseCard :case-data="caseItem" />
+          <defs>
+            <linearGradient id="sash-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="var(--cinnabar)" stop-opacity="0" />
+              <stop offset="35%" stop-color="var(--cinnabar)" stop-opacity="0.78" />
+              <stop offset="72%" stop-color="var(--bronze)" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0.1" />
+            </linearGradient>
+          </defs>
+
+          <g ref="ringGroupRef" style="transform-origin: 1085px 380px">
+            <circle cx="1085" cy="380" r="210" stroke="var(--bronze)" stroke-opacity="0.22" stroke-width="1" class="hero-ring-draw" />
+            <circle cx="1085" cy="380" r="242" stroke="var(--cinnabar)" stroke-opacity="0.22" stroke-width="0.9" stroke-dasharray="6 10" class="hero-ring-draw" />
+            <circle cx="1085" cy="380" r="168" stroke="var(--bronze)" stroke-opacity="0.16" stroke-width="0.8" class="hero-ring-draw" />
+          </g>
+
+          <g ref="burstGroupRef" opacity="0.7">
+            <line
+              v-for="n in 8"
+              :key="n"
+              x1="1085"
+              y1="380"
+              :x2="1085 + Math.cos((n * Math.PI) / 4) * 185"
+              :y2="380 + Math.sin((n * Math.PI) / 4) * 185"
+              stroke="var(--cinnabar)"
+              stroke-width="1"
+              opacity="0"
+              class="hero-burst-ray"
+            />
+          </g>
+
+          <path
+            id="hero-sash-track"
+            d="M-60 660 C 260 540, 480 690, 790 520 C 1020 390, 1180 210, 1500 260"
+            stroke="url(#sash-stroke)"
+            stroke-width="1.6"
+            class="hero-sash-draw"
+          />
+          <path
+            d="M-40 690 C 280 580, 510 715, 825 545 C 1055 415, 1210 245, 1510 295"
+            stroke="var(--bronze)"
+            stroke-opacity="0.26"
+            stroke-width="0.8"
+            class="hero-sash-draw"
+          />
+
+          <circle cx="0" cy="0" r="3.6" fill="var(--bronze)" class="hero-sash-orb" opacity="0.9" />
+        </svg>
+      </div>
+
+      <div class="nz-container nz-hero__grid">
+        <div class="nz-hero__col">
+          <div class="nz-hero__credentials hero-stagger">
+            <span class="seal-stamp seal-stamp--badge">{{ t.home.sealDossier }}</span>
+            <span class="nz-badge nz-badge--bronze">{{ t.home.credCnvd }}</span>
+            <span class="nz-badge nz-badge--pearl">{{ t.home.credEthical }}</span>
+          </div>
+
+          <p class="nz-calligraphy nz-hero__motto hero-stagger">{{ t.brand.motto }}</p>
+
+          <h1 class="nz-h1 nz-hero__title">
+            <span
+              v-for="(word, wi) in heroTitleWords"
+              :key="`${locale}-w-${wi}`"
+              class="hero-title-word"
+            >
+              <span
+                v-for="(ch, ci) in word"
+                :key="`${locale}-${wi}-${ci}`"
+                class="hero-title-char"
+              >{{ ch }}</span>
+            </span>
+          </h1>
+
+          <p class="nz-hero__mono hero-stagger">{{ t.home.heroMono }}</p>
+
+          <p class="nz-hero__summary hero-stagger">{{ t.home.heroSummary }}</p>
+
+          <div class="nz-hero__ctas hero-stagger" @click.stop>
+            <button
+              type="button"
+              class="nz-btn nz-btn--primary"
+              @click="scrollToSection('#archive')"
+            >
+              <span>{{ t.home.ctaArchive }}</span>
+              <i class="fas fa-arrow-down"></i>
+            </button>
+            <RouterLink to="/projects" class="nz-btn nz-btn--bronze">
+              <i class="fab fa-github"></i>
+              <span>{{ t.home.ctaProjects }}</span>
+            </RouterLink>
+            <RouterLink to="/compliance" class="nz-btn nz-btn--outline">
+              <i class="fas fa-scale-balanced"></i>
+              <span>{{ t.home.ctaCompliance }}</span>
+            </RouterLink>
+          </div>
+
+          <div class="nz-hero__telemetry hero-stagger">
+            <div v-for="item in telemetryItems" :key="item.label" class="nz-hero__metric">
+              <div class="nz-hero__metric-val">{{ item.value }}</div>
+              <div class="nz-hero__metric-label">{{ item.label }}</div>
+              <div class="nz-hero__metric-sub">{{ item.sub }}</div>
+            </div>
+          </div>
         </div>
       </div>
-      <div v-else class="no-results">
-        <i class="fas fa-ghost"></i>
-        <p>未找到匹配的漏洞案例</p>
-      </div>
+
+      <aside class="nz-hero__marginalia" aria-hidden="true">
+        <span class="nz-hero__marg-line"></span>
+        <span class="vertical-rl nz-hero__marg-text">{{ t.brand.marginalia }}</span>
+        <span class="seal-stamp seal-stamp--mini">吒</span>
+        <span class="nz-hero__marg-line"></span>
+      </aside>
     </section>
 
-    <!-- SKILLS SECTION -->
-    <section ref="skillsRef" class="home-skills scroll-hidden">
-      <div class="section-header">
-        <i class="fas fa-fire"></i>
-        <h2 class="section-title">攻防兼备 · 十八般武艺</h2>
-      </div>
-      <p class="section-subtitle">覆盖编程语言、安全工具、攻防领域、框架平台与云基础设施的全栈安全能力</p>
-
-      <div class="skills-tabs">
-        <button
-          v-for="cat in skillCategories"
-          :key="cat.id"
-          class="skill-tab"
-          :class="{ active: activeCategoryId === cat.id }"
-          @click="setActiveCategory(cat.id)"
-        >
-          <i :class="`fas ${cat.icon}`"></i>
-          <span>{{ cat.title }}</span>
-        </button>
-      </div>
-
-      <div class="skills-content">
-        <div class="skills-grid">
-          <div
-            v-for="(skill, idx) in activeCategory?.skills ?? []"
-            :key="skill.name"
-            class="skill-item"
-            :style="{ animationDelay: `${idx * 0.06}s` }"
-          >
-            <div class="skill-header">
-              <div class="skill-name">
-                <i :class="`fas ${skill.icon}`" class="skill-icon"></i>
-                <span>{{ skill.name }}</span>
-              </div>
-              <span class="skill-level">{{ skill.level }}%</span>
+    <!-- 01 / VULNERABILITY ARCHIVE -->
+    <section id="archive" class="nz-band nz-band--muted">
+      <div class="nz-container">
+        <div class="nz-section-head" data-reveal>
+          <div class="nz-section-head__text">
+            <div class="nz-eyebrow">
+              <span>{{ t.home.archive.eyebrow }}</span>
+              <span class="nz-eyebrow__rule"></span>
             </div>
-            <div class="skill-bar">
-              <div
-                class="skill-bar-fill"
-                :style="{ '--target-width': `${skill.level}%`, width: `${skill.level}%` }"
-              >
-                <span class="skill-bar-glow"></span>
-              </div>
-            </div>
+            <h2 class="nz-h2">{{ t.home.archive.title }}</h2>
+            <p class="nz-lead">{{ t.home.archive.lead }}</p>
+          </div>
+          <div class="nz-section-head__aside">
+            <span class="nz-badge nz-badge--bronze">{{ filteredCases.length }} / {{ stats.total }} {{ t.home.archive.countUnit }}</span>
+            <span class="seal-stamp seal-stamp--badge">{{ t.home.archive.seal }}</span>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- TUTORIALS SECTION -->
-    <section ref="tutorialsRef" class="home-tutorials scroll-hidden">
-      <div class="section-header">
-        <i class="fas fa-book"></i>
-        <h2 class="section-title">以战养战 · 实战教程</h2>
-      </div>
-      <p class="section-subtitle">从真实攻防案例中提炼的系统教程，每一节都是实战经验的结晶</p>
+        <div class="nz-archive-controls" data-reveal>
+          <div class="nz-search-field nz-archive-controls__search">
+            <i class="fas fa-magnifying-glass nz-search-field__icon"></i>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="nz-search-field__input"
+              :placeholder="t.home.archive.searchPlaceholder"
+            />
+          </div>
 
-      <div class="tutorials-grid">
-        <div
-          v-for="(tutorial, idx) in allTutorials.slice(0, 2)"
-          :key="tutorial.id"
-          class="tutorial-card"
-          :style="{ animationDelay: `${idx * 0.1}s` }"
-        >
-          <div class="tutorial-icon-wrapper">
-            <i class="fas fa-graduation-cap tutorial-icon"></i>
-          </div>
-          <div class="tutorial-badges">
-            <span class="tutorial-badge tutorial-badge--category">
-              <i class="fas fa-tag"></i>
-              {{ tutorial.category }}
-            </span>
-            <span class="tutorial-badge" :class="`tutorial-badge--${tutorial.level}`">
-              <i class="fas fa-signal"></i>
-              {{ levelLabel(tutorial.level) }}
-            </span>
-          </div>
-          <h3 class="tutorial-title">{{ tutorial.title }}</h3>
-          <p class="tutorial-excerpt">{{ tutorial.excerpt }}</p>
-          <div class="tutorial-meta">
-            <div class="tutorial-meta-item">
-              <i class="fas fa-clock"></i>
-              <span>{{ tutorial.duration }}</span>
-            </div>
-            <div class="tutorial-meta-item">
-              <i class="fas fa-list-ol"></i>
-              <span>{{ tutorial.chapters.length }} 章节</span>
-            </div>
-          </div>
-          <div class="tutorial-footer">
-            <button class="tutorial-btn">
-              开始学习
-              <i class="fas fa-arrow-right"></i>
+          <div class="nz-archive-controls__pills" role="group">
+            <button
+              v-for="opt in severityOptions"
+              :key="opt.value"
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': severityFilter === opt.value }"
+              @click="severityFilter = opt.value"
+            >
+              {{ opt.label }}
             </button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- PROJECTS SECTION -->
-    <section ref="projectsRef" class="home-projects scroll-hidden">
-      <div class="section-header section-header--with-action">
-        <div class="section-header-left">
-          <i class="fab fa-github"></i>
-          <h2 class="section-title">开源贡献 · 社区力量</h2>
+        <div v-if="spotlightCase" class="nz-archive-crown" data-reveal>
+          <CaseCard :case-data="spotlightCase" :featured="true" />
         </div>
-        <router-link to="/projects" class="section-action-btn">
-          查看全部
-          <i class="fas fa-arrow-right"></i>
-        </router-link>
-      </div>
-      <p class="section-subtitle">Top 6 开源项目 — 从安全工具到实战框架，每一个都源自真实的攻防需求</p>
 
-      <div class="projects-grid">
-        <a
-          v-for="(project, idx) in topProjects"
-          :key="project.id"
-          :href="project.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="project-card"
-          :style="{ animationDelay: `${idx * 0.08}s` }"
-        >
-          <div class="project-header">
-            <h3 class="project-name">
-              <i class="fas fa-cube project-name-icon"></i>
-              {{ project.name }}
-            </h3>
-          </div>
-          <p class="project-description">{{ project.description }}</p>
-          <div class="project-topics">
-            <span v-for="topic in project.topics.slice(0, 3)" :key="topic" class="project-topic">
-              {{ topic }}
-            </span>
-          </div>
-          <div class="project-footer">
-            <div class="project-stats">
-              <span v-if="project.language" class="project-language">
-                <span class="project-language-dot" :class="`project-language-dot--${project.language.toLowerCase()}`"></span>
-                {{ project.language }}
-              </span>
-              <span class="project-stars">
-                <i class="fas fa-star project-star-icon"></i>
-                {{ project.stars }}
-              </span>
-              <span class="project-forks">
-                <i class="fas fa-code-branch project-fork-icon"></i>
-                {{ project.forks }}
-              </span>
-            </div>
-          </div>
-        </a>
-      </div>
-    </section>
-
-    <!-- BLOG SECTION -->
-    <section ref="blogRef" class="home-blog scroll-hidden">
-      <div class="section-header section-header--with-action">
-        <div class="section-header-left">
-          <i class="fas fa-pen-nib"></i>
-          <h2 class="section-title">安全思考 · 技术札记</h2>
-        </div>
-        <router-link to="/blog" class="section-action-btn">
-          查看全部
-          <i class="fas fa-arrow-right"></i>
-        </router-link>
-      </div>
-      <p class="section-subtitle">最新的安全研究笔记、漏洞分析与技术思考 — 记录每一次成长与突破</p>
-
-      <div class="blog-grid">
-        <article
-          v-for="(post, idx) in latestPosts"
-          :key="post.id"
-          class="blog-card"
-          :style="{ animationDelay: `${idx * 0.1}s` }"
-        >
-          <div class="blog-card-date">
-            <i class="fas fa-calendar-alt"></i>
-            {{ post.date }}
-          </div>
-          <h3 class="blog-card-title">{{ post.title }}</h3>
-          <p class="blog-card-excerpt">{{ post.excerpt }}</p>
-          <div class="blog-tags">
-            <span v-for="tag in post.tags.slice(0, 4)" :key="tag" class="blog-tag">
-              #{{ tag }}
-            </span>
-          </div>
-          <div class="blog-card-footer">
-            <div class="blog-author">
-              <div class="blog-author-avatar">
-                {{ post.author.charAt(0) }}
-              </div>
-              <span class="blog-author-name">{{ post.author }}</span>
-            </div>
-            <div class="blog-read-time">
-              <i class="fas fa-clock blog-read-time-icon"></i>
-              {{ post.readTime }}
-            </div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- CTA SECTION -->
-    <section ref="ctaRef" class="home-cta scroll-hidden">
-      <div class="cta-glow"></div>
-      <div class="cta-content">
-        <span class="cta-badge">
-          <i class="fas fa-fire"></i>
-          SECURITY SERVICES
-        </span>
-        <h2 class="cta-title">
-          需要安全服务？
-          <br />
-          <span class="cta-title-accent">让魔童守护你的数字资产</span>
-        </h2>
-        <p class="cta-description">
-          十二年安全实战经验，为企业提供专业的渗透测试、安全审计、漏洞挖掘与红队评估服务。
-          以攻为守，以战养战，守护你的数字疆域。
-        </p>
-
-        <div class="cta-services">
+        <div v-if="gridCases.length > 0" class="nz-cases-grid">
           <div
-            v-for="(service, idx) in servicesList"
-            :key="service.name"
-            class="cta-service-item"
-            :style="{ animationDelay: `${idx * 0.1}s` }"
+            v-for="item in gridCases"
+            :key="item.id"
+            class="nz-cases-grid__item"
+            data-reveal
           >
-            <div class="cta-service-icon">
-              <i :class="service.icon"></i>
-            </div>
-            <div class="cta-service-info">
-              <h4 class="cta-service-name">{{ service.name }}</h4>
-              <p class="cta-service-desc">{{ service.desc }}</p>
-            </div>
+            <CaseCard :case-data="item" />
           </div>
         </div>
 
-        <div class="cta-contact">
-          <div class="cta-contact-item">
-            <div class="cta-contact-icon">
-              <i class="fas fa-envelope"></i>
+        <div v-else-if="!spotlightCase" class="nz-empty">
+          <div class="nz-empty__icon"><i class="fas fa-folder-open"></i></div>
+          <p>{{ t.home.archive.empty }}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 / ARSENAL MATRIX -->
+    <section class="nz-band">
+      <div class="nz-container">
+        <div class="nz-section-head" data-reveal>
+          <div class="nz-section-head__text">
+            <div class="nz-eyebrow">
+              <span>{{ t.home.skills.eyebrow }}</span>
+              <span class="nz-eyebrow__rule"></span>
             </div>
-            <div class="cta-contact-text">
-              <span class="cta-contact-label">邮箱</span>
-              <span class="cta-contact-value">johnmelodymel@qq.com</span>
-            </div>
+            <h2 class="nz-h2">{{ t.home.skills.title }}</h2>
+            <p class="nz-lead">{{ t.home.skills.lead }}</p>
           </div>
-          <div class="cta-contact-item">
-            <div class="cta-contact-icon">
-              <i class="fab fa-weixin"></i>
-            </div>
-            <div class="cta-contact-text">
-              <span class="cta-contact-label">微信</span>
-              <span class="cta-contact-value">ctkqiang</span>
-            </div>
+          <div class="nz-section-head__aside">
+            <span class="seal-stamp seal-stamp--badge">{{ t.home.skills.seal }}</span>
           </div>
         </div>
 
-        <div class="cta-actions">
-          <a href="mailto:johnmelodymel@qq.com" class="cta-btn cta-btn--primary">
-            <i class="fas fa-paper-plane"></i>
-            立即咨询
-          </a>
-          <a href="#" class="cta-btn cta-btn--secondary">
-            <i class="fas fa-file-alt"></i>
-            服务详情
-          </a>
+        <div class="nz-skills-tabs" data-reveal>
+          <button
+            v-for="cat in skillCategories"
+            :key="cat.id"
+            type="button"
+            class="nz-pill"
+            :class="{ 'is-active': activeCategoryId === cat.id }"
+            @click="setActiveCategory(cat.id)"
+          >
+            <i :class="formatFaIcon(cat.icon)"></i>
+            <span>{{ isEn ? (skillCategoryEnTitles[cat.id] ?? cat.title) : cat.title }}</span>
+          </button>
+        </div>
+
+        <div class="nz-skills-grid" data-reveal>
+          <div
+            v-for="skill in activeCategory?.skills ?? []"
+            :key="skill.name"
+            class="nz-card nz-skill-card"
+          >
+            <div class="nz-skill-card__top">
+              <span class="nz-skill-card__name">
+                <i :class="formatFaIcon(skill.icon)"></i>
+                <span>{{ isEn ? (skillNameEnMap[skill.name] ?? skill.name) : skill.name }}</span>
+              </span>
+              <span class="nz-skill-card__pct">{{ skill.level }}%</span>
+            </div>
+            <div class="nz-skill-card__track">
+              <div class="nz-skill-card__fill" :style="{ width: `${skill.level}%` }"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 / FIELD MANUALS -->
+    <section class="nz-band nz-band--muted">
+      <div class="nz-container">
+        <div class="nz-section-head" data-reveal>
+          <div class="nz-section-head__text">
+            <div class="nz-eyebrow">
+              <span>{{ t.home.manuals.eyebrow }}</span>
+              <span class="nz-eyebrow__rule"></span>
+            </div>
+            <h2 class="nz-h2">{{ t.home.manuals.title }}</h2>
+            <p class="nz-lead">{{ t.home.manuals.lead }}</p>
+          </div>
+          <div class="nz-section-head__aside">
+            <RouterLink to="/tutorials" class="nz-btn nz-btn--outline nz-btn--sm">
+              <span>{{ t.home.manuals.allBtn }}</span>
+              <i class="fas fa-arrow-right"></i>
+            </RouterLink>
+          </div>
+        </div>
+
+        <div class="nz-manuals-grid">
+          <RouterLink
+            v-for="(tut, idx) in allTutorials.slice(0, 2)"
+            :key="tut.id"
+            :to="`/tutorials/${tut.id}`"
+            class="nz-card nz-card--interactive nz-manual-card"
+            data-reveal
+          >
+            <div class="nz-manual-card__inner">
+              <div class="nz-manual-card__top">
+                <RelicGlyph :kind="idx === 0 ? 'sash' : 'lotus'" :size="36" />
+                <div class="nz-manual-card__badges">
+                  <span class="nz-badge nz-badge--bronze">{{ isEn ? (tutorialEnOverlays[tut.id]?.category ?? tut.category) : tut.category }}</span>
+                  <span class="nz-badge nz-badge--pearl">{{ t.tutorials.levels[tut.level] }}</span>
+                </div>
+              </div>
+              <h3 class="nz-manual-card__title">{{ isEn ? (tutorialEnOverlays[tut.id]?.title ?? tut.title) : tut.title }}</h3>
+              <p class="nz-manual-card__excerpt">{{ isEn ? (tutorialEnOverlays[tut.id]?.excerpt ?? tut.excerpt) : tut.excerpt }}</p>
+              <div class="nz-manual-card__foot">
+                <span class="nz-manual-card__meta">
+                  {{ isEn ? (tutorialEnOverlays[tut.id]?.duration ?? tut.duration) : tut.duration }} · {{ tut.chapters.length }} {{ t.home.manuals.chaptersUnit }}
+                  <template v-if="tut.attachments?.length"> · {{ t.home.manuals.withPdf }}</template>
+                </span>
+                <span class="nz-manual-card__cta">
+                  {{ t.home.manuals.cta }} <i class="fas fa-arrow-right"></i>
+                </span>
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 / OPEN-SOURCE RELICS -->
+    <section class="nz-band">
+      <div class="nz-container">
+        <div class="nz-section-head" data-reveal>
+          <div class="nz-section-head__text">
+            <div class="nz-eyebrow">
+              <span>{{ t.home.projects.eyebrow }}</span>
+              <span class="nz-eyebrow__rule"></span>
+            </div>
+            <h2 class="nz-h2">{{ t.home.projects.title }}</h2>
+            <p class="nz-lead">{{ t.home.projects.lead }}</p>
+          </div>
+          <div class="nz-section-head__aside">
+            <RouterLink to="/projects" class="nz-btn nz-btn--bronze nz-btn--sm">
+              <span>{{ t.home.projects.allPrefix }} {{ projectStats.totalRepos }} {{ t.home.projects.allSuffix }}</span>
+              <i class="fas fa-arrow-right"></i>
+            </RouterLink>
+          </div>
+        </div>
+
+        <div class="nz-projects-grid">
+          <div v-for="proj in topProjects" :key="proj.id" data-reveal>
+            <ProjectCard :project="proj" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 / RESEARCH NOTES -->
+    <section class="nz-band nz-band--muted">
+      <div class="nz-container">
+        <div class="nz-section-head" data-reveal>
+          <div class="nz-section-head__text">
+            <div class="nz-eyebrow">
+              <span>{{ t.home.notes.eyebrow }}</span>
+              <span class="nz-eyebrow__rule"></span>
+            </div>
+            <h2 class="nz-h2">{{ t.home.notes.title }}</h2>
+            <p class="nz-lead">{{ t.home.notes.lead }}</p>
+          </div>
+          <div class="nz-section-head__aside">
+            <RouterLink to="/blog" class="nz-btn nz-btn--outline nz-btn--sm">
+              <span>{{ t.home.notes.allPrefix }} {{ allPosts.length }} {{ t.home.notes.allSuffix }}</span>
+              <i class="fas fa-arrow-right"></i>
+            </RouterLink>
+          </div>
+        </div>
+
+        <div class="nz-notes-grid">
+          <RouterLink
+            v-for="post in latestPosts"
+            :key="post.id"
+            :to="`/blog/${post.id}`"
+            class="nz-card nz-card--interactive nz-note-card"
+            data-reveal
+          >
+            <div class="nz-note-card__inner">
+              <div class="nz-note-card__meta">
+                <span>{{ post.date }}</span>
+                <span>{{ post.readTime }}</span>
+              </div>
+              <h3 class="nz-note-card__title">{{ isEn ? (blogEnOverlays[post.id]?.title ?? post.title) : post.title }}</h3>
+              <p class="nz-note-card__excerpt">{{ isEn ? (blogEnOverlays[post.id]?.excerpt ?? post.excerpt) : post.excerpt }}</p>
+              <div class="nz-note-card__tags">
+                <span v-for="tag in post.tags.slice(0, 3)" :key="tag" class="nz-badge nz-badge--muted">
+                  {{ localizeTag(tag, locale) }}
+                </span>
+              </div>
+              <div class="nz-note-card__foot">
+                <span>{{ t.brand.author }}</span>
+                <span class="nz-note-card__read">{{ t.home.notes.readMore }} <i class="fas fa-arrow-right"></i></span>
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 / ENGAGEMENT -->
+    <section class="nz-band">
+      <div class="nz-container">
+        <div class="nz-card nz-card--crown nz-engage" data-reveal>
+          <div class="nz-engage__inner">
+            <div class="nz-engage__intro">
+              <div class="nz-eyebrow">
+                <span>{{ t.home.engage.eyebrow }}</span>
+                <span class="nz-eyebrow__rule"></span>
+              </div>
+              <h2 class="nz-h2">{{ t.home.engage.title }}</h2>
+              <p class="nz-lead">{{ t.home.engage.lead }}</p>
+
+              <div class="nz-engage__contacts">
+                <a href="mailto:johnmelodymel@qq.com" class="nz-engage__contact">
+                  <span class="nz-engage__contact-k">EMAIL</span>
+                  <span class="nz-engage__contact-v">johnmelodymel@qq.com</span>
+                </a>
+                <div class="nz-engage__contact">
+                  <span class="nz-engage__contact-k">WECHAT</span>
+                  <span class="nz-engage__contact-v">ctkqiang</span>
+                </div>
+              </div>
+
+              <div class="nz-engage__actions">
+                <a href="mailto:johnmelodymel@qq.com" class="nz-btn nz-btn--primary">
+                  <i class="fas fa-paper-plane"></i>
+                  <span>{{ t.home.engage.ctaConsult }}</span>
+                </a>
+                <RouterLink to="/compliance" class="nz-btn nz-btn--bronze">
+                  <i class="fas fa-scale-balanced"></i>
+                  <span>{{ t.home.engage.ctaLaw }}</span>
+                </RouterLink>
+              </div>
+            </div>
+
+            <div class="nz-engage__services">
+              <div
+                v-for="(svc, idx) in t.home.engage.services"
+                :key="svc.name"
+                class="nz-engage__svc"
+              >
+                <RelicGlyph :kind="serviceGlyphs[idx] ?? 'qiankun'" :size="34" />
+                <div>
+                  <div class="nz-engage__svc-en">{{ svc.en }}</div>
+                  <h3 class="nz-engage__svc-name">{{ svc.name }}</h3>
+                  <p class="nz-engage__svc-desc">{{ svc.desc }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

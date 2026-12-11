@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted } from 'vue'
 import NavBar from './components/NavBar.vue'
 import FooterBar from './components/FooterBar.vue'
-import NezhaLoader from './components/NezhaLoader.vue'
-import FireParticles from './components/FireParticles.vue'
+import CommandPalette from './components/CommandPalette.vue'
+import { usePolarity } from '@/composables/usePolarity'
+import { useLocale } from '@/composables/useLocale'
 
-const isLoading = ref(true)
+const { polarity, applyPolarity } = usePolarity()
+const { locale, applyLocale } = useLocale()
 
 onMounted(() => {
-  setTimeout(() => {
-    isLoading.value = false
-  }, 2200)
+  applyPolarity(polarity.value)
+  applyLocale(locale.value)
 })
 </script>
 
 <template>
-  <NezhaLoader v-if="isLoading" />
-  <div v-else class="app-root">
-    <FireParticles />
+  <div class="app-root ink-grain">
     <NavBar />
     <main class="main-content">
       <RouterView v-slot="{ Component }">
@@ -27,5 +26,6 @@ onMounted(() => {
       </RouterView>
     </main>
     <FooterBar />
+    <CommandPalette />
   </div>
 </template>

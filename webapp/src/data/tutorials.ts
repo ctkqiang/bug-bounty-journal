@@ -12,6 +12,20 @@ export const tutorials: Tutorial[] = [
     content: '本教程系统介绍百度搜索引擎在渗透测试信息收集中的高级应用技术。搜索引擎是渗透测试中最重要的开源情报（OSINT）工具之一，通过巧妙构造搜索语句（Dorking），可以发现大量本不该公开的敏感信息，包括后台管理界面、配置文件、数据库备份、敏感文档等。百度作为中文互联网最大的搜索引擎，其索引覆盖了大量国内网站和服务，在针对中文目标的渗透测试中具有不可替代的价值。教程涵盖从基础语法到高级组合技巧的完整知识体系，通过实战案例帮助学习者建立系统化的搜索引擎情报收集思维。',
     tags: ['信息收集', 'OSINT', '百度Dorking', '渗透测试'],
     author: '钟智强',
+    attachments: [
+      {
+        label: '高级搜索引擎渗透技术 - 钟智强.pdf',
+        url: 'assets/tutorials/baidu-dorking-guide.pdf',
+        type: 'pdf',
+        description: '原版完整 PDF 电子书下载（1.2 MB）'
+      }
+    ],
+    resources: [
+      { label: '国家信息安全漏洞共享平台（CNVD）', url: 'https://www.cnvd.org.cn/', description: '官方漏洞库与报送渠道' },
+      { label: '中国国家信息安全漏洞库（CNNVD）', url: 'https://www.cnnvd.org.cn/', description: '国家级安全漏洞数据库' },
+      { label: 'CNCERT 互联网安全报告', url: 'https://www.cert.org.cn/', description: '国家互联网应急中心权威通报' },
+      { label: '安全客（Secrss）', url: 'https://www.secrss.com/', description: '专业安全研究与情报共享社区' }
+    ],
     chapters: [
       {
         title: 'Baidu Dorking基础语法',
@@ -92,7 +106,7 @@ export const tutorials: Tutorial[] = [
           {
             heading: '多语法组合策略',
             body: '高级Dorking的核心在于将多个搜索语法进行巧妙组合，形成精确的查询语句。通过site + inurl + intitle + filetype + 关键词的组合，可以极大地缩小搜索范围，精准定位到最有价值的目标。组合语法的使用需要一定的经验积累和创造性思维。',
-            codeBlock: '# 查找可能存在SQL注入的页面\nsite:target.com inurl:php?id=\n\n# 查找文件上传页面\nsite:target.com inurl:upload\n\n# 查找phpinfo信息泄露\nsite:target.com intitle:"phpinfo()" \n\n# 查找开放目录列表\nsite:target.com intitle:index.of\n\n# 查找API文档\nsite:target.com filetype:pdf api 文档\n\n# 查找员工信息\nsite:target.com inurl:member listItems:[]',
+            codeBlock: '# 查找可能存在SQL注入的页面\nsite:target.com inurl:php?id=\n\n# 查找文件上传页面\nsite:target.com inurl:upload\n\n# 查找phpinfo信息泄露\nsite:target.com intitle:"phpinfo()" \n\n# 查找开放目录列表\nsite:target.com intitle:index.of\n\n# 查找API文档\nsite:target.com filetype:pdf api 文档\n\n# 查找员工或会员信息页面\nsite:target.com inurl:member intitle:信息',
             codeLang: 'text'
           },
           {
@@ -151,14 +165,16 @@ export const tutorials: Tutorial[] = [
         title: '合规与道德边界',
         sections: [
           {
-            heading: '法律合规要点',
-            body: '搜索引擎Dorking本身只是利用公开的搜索引擎功能，通常不违反法律。但获取信息后的使用方式可能触及法律红线。必须明确，即使信息是公开的，未经授权利用这些信息侵入他人系统、窃取数据、破坏服务等行为都是违法犯罪行为。安全研究必须在法律框架内进行。',
+            heading: '法律合规要点（中国相关法律法规）',
+            body: '搜索引擎Dorking本身只是利用公开的搜索引擎功能，通常不违反法律。但获取信息后的使用方式可能触及法律红线。必须明确，即使信息是公开的，未经授权利用这些信息侵入他人系统、窃取数据、破坏服务等行为都是违法犯罪行为。根据中国相关法律，安全研究必须严格遵守以下规定：',
             listItems: [
-              'Dorking本身属于被动信息收集，通常合法',
-              '获取的信息只能用于授权的安全测试',
-              '不得利用获取的信息进行未授权访问',
-              '不得泄露、出售或非法利用获取的信息',
-              '发现漏洞应通过正规渠道负责任披露'
+              '《中华人民共和国网络安全法》：禁止非法获取、窃取或泄露个人信息',
+              '《中华人民共和国数据安全法》：规定对企业数据泄露和敏感数据的保护措施，禁止非法获取数据库信息',
+              '《个人信息保护法》：未经授权，不得收集、处理或公开个人信息，违反者将面临法律责任',
+              '《刑法》第 285 条：非法侵入计算机信息系统，可能构成犯罪',
+              '《刑法》第 286 条：破坏计算机信息系统的行为将依法受到刑事处罚',
+              '《网络信息内容生态治理规定》：禁止利用搜索技术收集、传播非法信息',
+              '《计算机信息系统安全保护条例》：明确信息安全管理基本要求，严禁未经授权访问'
             ]
           },
           {

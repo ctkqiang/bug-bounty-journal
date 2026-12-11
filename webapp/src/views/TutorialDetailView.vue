@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUpdated, onUnmounted, nextTick, watch } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTutorials } from '@/viewmodels/useTutorials'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { useLocale } from '@/composables/useLocale'
+import { tutorialEnOverlays } from '@/i18n/content'
 import Prism from 'prismjs'
 import 'prismjs/themes/prism-tomorrow.css'
 import 'prismjs/components/prism-bash'
@@ -20,6 +21,7 @@ import 'prismjs/components/prism-javascript'
 import 'prismjs/components/prism-typescript'
 import 'prismjs/components/prism-css'
 import 'prismjs/components/prism-markup'
+import 'prismjs/components/prism-markup-templating'
 import 'prismjs/components/prism-java'
 import 'prismjs/components/prism-c'
 import 'prismjs/components/prism-ruby'
@@ -28,20 +30,20 @@ import '@/styles/tutorial-detail.css'
 
 const route = useRoute()
 const router = useRouter()
-const { getTutorialById, levelLabel } = useTutorials()
-const { observeElement } = useScrollAnimation()
+const { getTutorialById } = useTutorials()
+const { isEn, t } = useLocale()
 
 const tutorial = computed(() => getTutorialById(route.params.id as string))
-
+const en = computed(() =>
+  isEn.value && tutorial.value ? tutorialEnOverlays[tutorial.value.id] : undefined
+)
 const activeChapterIndex = ref(0)
+const assetBase = import.meta.env.BASE_URL
 
-const heroRef = ref<HTMLElement>()
-const contentRef = ref<HTMLElement>()
-
-const authorInitial = computed(() => {
-  if (!tutorial.value?.author) return '?'
-  return tutorial.value.author.charAt(0).toUpperCase()
-})
+const resolveAssetUrl = (src: string): string => {
+  if (src.startsWith('http') || src.startsWith('data:')) return src
+  return `${assetBase}${src.replace(/^\/+/, '')}`
+}
 
 const progressPercent = computed(() => {
   if (!tutorial.value || tutorial.value.chapters.length === 0) return 0
@@ -49,54 +51,56 @@ const progressPercent = computed(() => {
 })
 
 const highlightAll = () => {
-  nextTick(() => {
-    Prism.highlightAll()
-  })
+  nextTick(() => Prism.highlightAll())
 }
 
 const scrollToChapter = (index: number) => {
   activeChapterIndex.value = index
   const el = document.getElementById(`chapter-${index}`)
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const handleScroll = () => {
   if (!tutorial.value) return
-  const chapters = tutorial.value.chapters
-  for (let i = chapters.length - 1; i >= 0; i--) {
+  for (let i = tutorial.value.chapters.length - 1; i >= 0; i--) {
     const el = document.getElementById(`chapter-${i}`)
-    if (el) {
-      const rect = el.getBoundingClientRect()
-      if (rect.top <= 160) {
-        activeChapterIndex.value = i
-        break
-      }
+    if (el && el.getBoundingClientRect().top <= 160) {
+      activeChapterIndex.value = i
+      break
     }
   }
 }
 
-const goBack = () => {
-  router.push('/tutorials')
+async function copyCode(code: string, e: MouseEvent) {
+  const btn = e.currentTarget as HTMLButtonElement
+  try {
+    await navigator.clipboard.writeText(code)
+    btn.textContent = t.value.caseDetail.copied
+    btn.classList.add('is-copied')
+  } catch {
+    btn.textContent = t.value.caseDetail.copyFail
+  }
+  setTimeout(() => {
+    btn.textContent = t.value.caseDetail.copy
+    btn.classList.remove('is-copied')
+  }, 1800)
 }
 
 onMounted(() => {
   highlightAll()
   window.addEventListener('scroll', handleScroll, { passive: true })
-  if (heroRef.value) observeElement(heroRef.value, () => {})
-  if (contentRef.value) observeElement(contentRef.value, () => {})
 })
 
-onUpdated(() => {
-  highlightAll()
-})
+onUpdated(highlightAll)
 
-watch(() => route.params.id, () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-  activeChapterIndex.value = 0
-  nextTick(highlightAll)
-})
+watch(
+  () => route.params.id,
+  () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    activeChapterIndex.value = 0
+    highlightAll()
+  }
+)
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
@@ -104,159 +108,184 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="tutorial" class="tutorial-detail">
-    <!-- HERO HEADER -->
-    <section ref="heroRef" class="td-hero scroll-hidden">
-      <button class="td-back" @click="goBack">
-        <i class="fas fa-arrow-left"></i>
-        返回教程列表
-      </button>
-
-      <div class="td-hero-content">
-        <div class="td-hero-badges">
-          <span class="td-badge td-badge--category">
-            <i class="fas fa-folder"></i>
-            {{ tutorial.category }}
-          </span>
-          <span class="td-badge" :class="`td-badge--${tutorial.level}`">
-            {{ levelLabel(tutorial.level) }}
-          </span>
+  <div v-if="tutorial" class="nz-td-page">
+    <section class="nz-page-hero">
+      <div class="nz-container">
+        <div class="nz-td-crumb">
+          <button type="button" class="nz-btn nz-btn--outline nz-btn--sm" @click="router.push('/tutorials')">
+            <i class="fas fa-arrow-left"></i>
+            <span>{{ t.tutorials.back }}</span>
+          </button>
+          <span class="nz-badge nz-badge--bronze">{{ en?.category ?? tutorial.category }}</span>
+          <span class="nz-badge nz-badge--pearl">{{ t.tutorials.levels[tutorial.level] }}</span>
         </div>
 
-        <h1 class="td-title">{{ tutorial.title }}</h1>
+        <h1 class="nz-h1" style="font-size: clamp(2rem, 4.2vw, 3.1rem); margin-bottom: 0.9rem">
+          {{ en?.title ?? tutorial.title }}
+        </h1>
+        <p class="nz-lead" style="max-width: 50rem">{{ en?.excerpt ?? tutorial.excerpt }}</p>
 
-        <p class="td-excerpt">{{ tutorial.excerpt }}</p>
-
-        <div class="td-meta">
-          <div class="td-author">
-            <span class="td-avatar">{{ authorInitial }}</span>
-            <span class="td-author-name">{{ tutorial.author }}</span>
-          </div>
-          <div class="td-meta-item">
-            <i class="fas fa-calendar-alt"></i>
-            <span>{{ tutorial.date }}</span>
-          </div>
-          <div class="td-meta-item">
-            <i class="fas fa-clock"></i>
-            <span>{{ tutorial.duration }}</span>
-          </div>
-          <div class="td-meta-item">
-            <i class="fas fa-list-ol"></i>
-            <span>{{ tutorial.chapters.length }} 章节</span>
-          </div>
+        <div class="nz-td-meta">
+          <span>{{ t.tutorials.authorPrefix }}<strong>{{ t.brand.author }}</strong></span>
+          <span>·</span>
+          <span>{{ tutorial.date }}</span>
+          <span>·</span>
+          <span>{{ t.tutorials.estPrefix }} {{ en?.duration ?? tutorial.duration }}</span>
+          <span>·</span>
+          <span>{{ tutorial.chapters.length }} {{ t.tutorials.chaptersUnit }}</span>
         </div>
-      </div>
 
-      <!-- PROGRESS BAR -->
-      <div class="td-progress-bar">
-        <div class="td-progress-fill" :style="{ width: `${progressPercent}%` }"></div>
-        <span class="td-progress-label">{{ progressPercent }}%</span>
+        <div class="nz-td-progress">
+          <div class="nz-td-progress__track">
+            <div class="nz-td-progress__fill" :style="{ width: `${progressPercent}%` }"></div>
+          </div>
+          <span class="nz-td-progress__pct">{{ t.tutorials.progressLabel }} {{ progressPercent }}%</span>
+        </div>
       </div>
     </section>
 
-    <!-- MAIN LAYOUT: TOC + CONTENT -->
-    <div class="td-layout">
-      <!-- TABLE OF CONTENTS (SIDEBAR) -->
-      <aside class="td-toc">
-        <h3 class="td-toc-title">
-          <i class="fas fa-compass"></i>
-          目录导航
-        </h3>
-        <nav class="td-toc-nav">
-          <button
-            v-for="(chapter, idx) in tutorial.chapters"
-            :key="idx"
-            class="td-toc-item"
-            :class="{ active: activeChapterIndex === idx }"
-            @click="scrollToChapter(idx)"
-          >
-            <span class="td-toc-index">{{ String(idx + 1).padStart(2, '0') }}</span>
-            <span class="td-toc-text">{{ chapter.title }}</span>
-          </button>
-        </nav>
-      </aside>
-
-      <!-- CHAPTER CONTENT -->
-      <main ref="contentRef" class="td-content scroll-hidden">
-        <div
-          v-for="(chapter, cIdx) in tutorial.chapters"
-          :key="cIdx"
-          :id="`chapter-${cIdx}`"
-          class="td-chapter"
-        >
-          <div class="td-chapter-heading">
-            <span class="td-chapter-number">{{ String(cIdx + 1).padStart(2, '0') }}</span>
-            <h2 class="td-chapter-title">{{ chapter.title }}</h2>
+    <section class="nz-band nz-band--compact">
+      <div class="nz-container nz-td-layout">
+        <aside class="nz-td-aside">
+          <div class="nz-card nz-td-toc">
+            <div class="nz-td-toc__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.tutorials.tocTitle }}</span>
+              <span class="seal-stamp seal-stamp--mini">{{ t.tutorials.tocSeal }}</span>
+            </div>
+            <nav class="nz-td-toc__nav">
+              <button
+                v-for="(chapter, idx) in tutorial.chapters"
+                :key="idx"
+                type="button"
+                class="nz-td-toc__item"
+                :class="{ 'is-active': activeChapterIndex === idx }"
+                @click="scrollToChapter(idx)"
+              >
+                <span class="nz-td-toc__idx">{{ String(idx + 1).padStart(2, '0') }}</span>
+                <span>{{ chapter.title }}</span>
+              </button>
+            </nav>
           </div>
 
-          <div
-            v-for="(section, sIdx) in chapter.sections"
-            :key="sIdx"
-            class="td-section"
-          >
-            <h3 class="td-section-heading">{{ section.heading }}</h3>
+          <div v-if="tutorial.attachments?.length" class="nz-card nz-td-toc">
+            <div class="nz-td-toc__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.tutorials.downloadTitle }}</span>
+            </div>
+            <div class="nz-td-links">
+              <a
+                v-for="att in tutorial.attachments"
+                :key="att.url"
+                :href="resolveAssetUrl(att.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                class="nz-td-dl"
+              >
+                <i class="fas fa-file-pdf"></i>
+                <div>
+                  <div class="nz-td-dl__name">{{ att.label }}</div>
+                  <div v-if="att.description" class="nz-td-dl__desc">{{ att.description }}</div>
+                </div>
+                <i class="fas fa-download"></i>
+              </a>
+            </div>
+          </div>
 
-            <div v-if="section.body" class="td-section-body">
+          <div v-if="tutorial.resources?.length" class="nz-card nz-td-toc">
+            <div class="nz-td-toc__head">
+              <span class="nz-eyebrow" style="margin: 0">{{ t.tutorials.resourcesTitle }}</span>
+            </div>
+            <div class="nz-td-links">
+              <a
+                v-for="res in tutorial.resources"
+                :key="res.url"
+                :href="res.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="nz-td-res"
+              >
+                <span>{{ res.label }}</span>
+                <i class="fas fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+          </div>
+        </aside>
+
+        <div class="nz-td-main">
+          <div class="nz-card nz-td-intro">
+            <div class="nz-eyebrow" style="margin-bottom: 0.5rem">{{ t.tutorials.overviewEyebrow }}</div>
+            <p class="nz-td-p">{{ en?.content ?? tutorial.content }}</p>
+          </div>
+
+          <article
+            v-for="(chapter, cIdx) in tutorial.chapters"
+            :key="cIdx"
+            :id="`chapter-${cIdx}`"
+            class="nz-card nz-td-chapter"
+          >
+            <div class="nz-td-chapter__head">
+              <span class="nz-td-chapter__num">{{ String(cIdx + 1).padStart(2, '0') }}</span>
+              <h2 class="nz-td-chapter__title">{{ chapter.title }}</h2>
+            </div>
+
+            <div
+              v-for="(section, sIdx) in chapter.sections"
+              :key="sIdx"
+              class="nz-td-sec"
+            >
+              <h3 class="nz-td-sec__title">{{ section.heading }}</h3>
+
               <p
-                v-for="(para, pIdx) in section.body.split('\n').filter(l => l.trim())"
+                v-for="(para, pIdx) in section.body.split('\n').filter((l) => l.trim())"
                 :key="pIdx"
-                class="td-paragraph"
+                class="nz-td-p"
               >
                 {{ para }}
               </p>
+
+              <div v-if="section.codeBlock" class="nz-code-block">
+                <div class="nz-code-block__head">
+                  <span class="nz-code-block__lang">{{ section.codeLang || 'text' }}</span>
+                  <button
+                    type="button"
+                    class="nz-code-block__copy"
+                    @click="(e) => copyCode(section.codeBlock!, e as MouseEvent)"
+                  >
+                    {{ t.caseDetail.copy }}
+                  </button>
+                </div>
+                <pre><code :class="`language-${section.codeLang || 'text'}`">{{ section.codeBlock }}</code></pre>
+              </div>
+
+              <ul v-if="section.listItems?.length" class="nz-td-list">
+                <li v-for="(item, lIdx) in section.listItems" :key="lIdx">{{ item }}</li>
+              </ul>
             </div>
+          </article>
 
-            <pre
-              v-if="section.codeBlock"
-              class="td-code-block"
-            ><code :class="`language-${section.codeLang || 'text'}`">{{ section.codeBlock }}</code></pre>
-
-            <ul v-if="section.listItems && section.listItems.length > 0" class="td-list">
-              <li
-                v-for="(item, lIdx) in section.listItems"
-                :key="lIdx"
-                class="td-list-item"
-              >
-                <i class="fas fa-chevron-right td-list-icon"></i>
-                <span>{{ item }}</span>
-              </li>
-            </ul>
-
-            <div v-if="(section as any).note" class="td-note">
-              <div class="td-note-icon">
-                <i class="fas fa-lightbulb"></i>
-              </div>
-              <div class="td-note-content">
-                <strong>提示</strong>
-                <p>{{ (section as any).note }}</p>
-              </div>
+          <div class="nz-card nz-td-end">
+            <span class="seal-stamp seal-stamp--badge">{{ t.tutorials.endSeal }}</span>
+            <p>{{ t.tutorials.endText }}</p>
+            <div class="nz-td-end__actions">
+              <RouterLink to="/tutorials" class="nz-btn nz-btn--outline nz-btn--sm">{{ t.tutorials.back }}</RouterLink>
+              <RouterLink to="/compliance" class="nz-btn nz-btn--bronze nz-btn--sm">{{ t.tutorials.endLawBtn }}</RouterLink>
             </div>
           </div>
         </div>
-
-        <!-- END OF TUTORIAL -->
-        <div class="td-end">
-          <i class="fas fa-flag-checkered td-end-icon"></i>
-          <p class="td-end-text">恭喜完成本教程！</p>
-          <RouterLink to="/tutorials" class="td-end-link">
-            <i class="fas fa-arrow-left"></i>
-            浏览更多教程
-          </RouterLink>
-        </div>
-      </main>
-    </div>
+      </div>
+    </section>
   </div>
 
-  <!-- 404 NOT FOUND -->
-  <div v-else class="td-not-found">
-    <i class="fas fa-ghost td-not-found-icon"></i>
-    <h2 class="td-not-found-title">教程未找到</h2>
-    <p class="td-not-found-desc">
-      教程 <code>{{ route.params.id }}</code> 不存在或已被移除。
-    </p>
-    <RouterLink to="/tutorials" class="td-not-found-link">
-      <i class="fas fa-arrow-left"></i>
-      返回教程列表
-    </RouterLink>
+  <div v-else class="nz-page-hero">
+    <div class="nz-container">
+      <div class="nz-empty">
+        <div class="nz-empty__icon"><i class="fas fa-scroll"></i></div>
+        <h2 class="nz-h2" style="margin-bottom: 0.75rem">{{ t.tutorials.notFoundTitle }}</h2>
+        <p class="nz-lead" style="margin-bottom: 1.5rem">
+          {{ t.tutorials.notFoundDescPrefix }} <code>{{ route.params.id }}</code> {{ t.tutorials.notFoundDescSuffix }}
+        </p>
+        <RouterLink to="/tutorials" class="nz-btn nz-btn--primary">{{ t.tutorials.back }}</RouterLink>
+      </div>
+    </div>
   </div>
 </template>

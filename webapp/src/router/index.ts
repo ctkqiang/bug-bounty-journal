@@ -86,6 +86,16 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/compliance',
+    name: 'compliance',
+    component: () => import('@/views/ComplianceView.vue'),
+    meta: {
+      title: `合规与法规 | ${SITE}`,
+      description: '中华人民共和国数据安全法六章摘编、负责任漏洞披露政策与国际安全合规标准参考。',
+      keywords: '数据安全法,负责任披露,CNVD,PDPA 2010,ISO 27001,网络安全合规'
+    }
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/'
   }

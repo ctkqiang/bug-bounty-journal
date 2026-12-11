@@ -1,170 +1,766 @@
-/* ============================================
-   GLOBAL RESET & BASE STYLES
-   ============================================ */
+/* ============================================================================
+   哪吒化 (Nezhahua) — Global Editorial Stylesheet & Reusable Primitives
+   ============================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@300;400;500;700;900&family=Noto+Serif+SC:wght@400;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
-
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+  border-color: var(--border);
 }
 
 html {
   scroll-behavior: smooth;
-  font-size: 16px;
-}
-
-body {
-  font-family: var(--nz-font-body);
-  background: var(--nz-void);
-  color: var(--nz-text-primary);
-  line-height: 1.6;
-  overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Background atmosphere - dark with fire glow */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 20% 0%, rgba(255, 45, 45, 0.08) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 100%, rgba(157, 78, 221, 0.06) 0%, transparent 50%),
-    radial-gradient(ellipse at 50% 50%, rgba(255, 107, 26, 0.04) 0%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-x: hidden;
+  transition: background-color var(--transition-theme), color var(--transition-theme);
 }
 
-/* Noise texture overlay */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.5;
+::selection {
+  background-color: color-mix(in srgb, var(--cinnabar) 28%, transparent);
+  color: var(--foreground);
 }
 
-#app {
-  position: relative;
-  z-index: var(--nz-z-content);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+a {
+  color: inherit;
+  text-decoration: none;
 }
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ============================================================================
+   Signature Motifs: Ink Grain, Cinnabar Seal Stamp, Vertical Marginalia, Rule
+   ============================================================================ */
 
 .app-root {
-  position: relative;
-  z-index: var(--nz-z-content);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 .main-content {
   flex: 1;
-  padding-top: 80px;
-  position: relative;
-  z-index: var(--nz-z-content);
 }
 
-/* Typography defaults */
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--nz-font-display);
+.ink-grain {
+  background-image: radial-gradient(rgba(212, 163, 89, 0.04) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+.light .ink-grain {
+  background-image: radial-gradient(rgba(25, 22, 20, 0.045) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Traditional Cinnabar Seal Stamp (朱砂印章) */
+.seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--cinnabar);
+  color: var(--cinnabar);
+  font-family: var(--font-serif);
   font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  position: relative;
+  border-radius: 3px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.seal-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 0.75px solid color-mix(in srgb, var(--cinnabar) 45%, transparent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.seal-stamp--brand {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+
+.seal-stamp--badge {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.72rem;
+}
+
+.seal-stamp--mini {
+  padding: 0.25rem 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+/* Vertical Editorial Marginalia (竖排边注) */
+.vertical-rl {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+/* Horizontal Ink Rule Divider */
+.ink-rule {
+  height: 1px;
+  width: 100%;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--bronze) 45%, transparent) 20%,
+    color-mix(in srgb, var(--cinnabar) 55%, transparent) 50%,
+    color-mix(in srgb, var(--bronze) 45%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+/* ============================================================================
+   Layout Container & Alternating Section Bands
+   ============================================================================ */
+
+.nz-container {
+  width: 100%;
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .nz-container {
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nz-container {
+    padding-left: 2.25rem;
+    padding-right: 2.25rem;
+  }
+}
+
+.nz-band {
+  padding: 5.5rem 0;
+  position: relative;
+}
+
+.nz-band--compact {
+  padding: 3.5rem 0;
+}
+
+.nz-band--muted {
+  background-color: color-mix(in srgb, var(--muted) 38%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+@media (max-width: 768px) {
+  .nz-band {
+    padding: 3.75rem 0;
+  }
+}
+
+/* Page Intro Band for Subpages */
+.nz-page-hero {
+  padding: 7.25rem 0 3.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--muted) 32%, transparent) 0%,
+    transparent 100%
+  );
+}
+
+.nz-page-hero__inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .nz-page-hero__inner {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
+
+/* ============================================================================
+   Editorial Section Header
+   ============================================================================ */
+
+.nz-section-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 2.5rem;
+}
+
+@media (min-width: 768px) {
+  .nz-section-head {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
+
+.nz-section-head__text {
+  max-width: 42rem;
+}
+
+.nz-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--bronze);
+  margin-bottom: 0.75rem;
+}
+
+.nz-eyebrow__rule {
+  display: inline-block;
+  height: 1px;
+  width: 2.5rem;
+  background-color: color-mix(in srgb, var(--bronze) 45%, transparent);
+}
+
+.nz-h1 {
+  font-family: var(--font-serif);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--foreground);
+  margin: 0;
+}
+
+.nz-h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.2;
+  color: var(--foreground);
+  margin: 0;
 }
 
-a {
-  color: var(--nz-fire-gold);
-  text-decoration: none;
-  transition: color var(--nz-transition-fast);
+.nz-h3 {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--foreground);
+  margin: 0;
 }
 
-a:hover {
-  color: var(--nz-fire-orange);
+.nz-lead {
+  margin: 0.85rem 0 0;
+  font-size: 0.98rem;
+  line-height: 1.75;
+  color: var(--muted-foreground);
+}
+
+.nz-calligraphy {
+  font-family: var(--font-calligraphy);
+  letter-spacing: 0.18em;
+  color: var(--cinnabar);
+  line-height: 1.3;
+}
+
+.nz-section-head__aside {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   Buttons & Badges (Cinnabar, Bronze, Pearl, Outline, Ghost)
+   ============================================================================ */
+
+.nz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+  white-space: nowrap;
+}
+
+.nz-btn:active {
+  transform: scale(0.98);
+}
+
+.nz-btn--primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+.nz-btn--primary:hover {
+  background-color: color-mix(in srgb, var(--primary) 88%, #000);
+}
+
+.nz-btn--bronze {
+  border-color: color-mix(in srgb, var(--bronze) 48%, transparent);
+  background-color: color-mix(in srgb, var(--bronze) 10%, transparent);
+  color: var(--bronze);
+}
+
+.nz-btn--bronze:hover {
+  background-color: color-mix(in srgb, var(--bronze) 20%, transparent);
+  border-color: color-mix(in srgb, var(--bronze) 78%, transparent);
+}
+
+.nz-btn--pearl {
+  border-color: color-mix(in srgb, var(--pearl) 48%, transparent);
+  background-color: color-mix(in srgb, var(--pearl) 10%, transparent);
+  color: var(--pearl);
+}
+
+.nz-btn--pearl:hover {
+  background-color: color-mix(in srgb, var(--pearl) 20%, transparent);
+  border-color: color-mix(in srgb, var(--pearl) 78%, transparent);
+}
+
+.nz-btn--outline {
+  border-color: var(--border);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.nz-btn--outline:hover {
+  border-color: color-mix(in srgb, var(--bronze) 55%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.nz-btn--ghost {
+  background-color: transparent;
+  color: var(--muted-foreground);
+}
+
+.nz-btn--ghost:hover {
+  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.nz-btn--sm {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+/* Badges — always crisp font-mono */
+.nz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  background-color: color-mix(in srgb, var(--secondary) 85%, transparent);
+  color: var(--secondary-foreground);
+}
+
+.nz-badge--cinnabar {
+  border-color: color-mix(in srgb, var(--cinnabar) 45%, transparent);
+  background-color: color-mix(in srgb, var(--cinnabar) 12%, transparent);
+  color: var(--cinnabar);
+}
+
+.nz-badge--bronze {
+  border-color: color-mix(in srgb, var(--bronze) 45%, transparent);
+  background-color: color-mix(in srgb, var(--bronze) 11%, transparent);
+  color: var(--bronze);
+}
+
+.nz-badge--pearl {
+  border-color: color-mix(in srgb, var(--pearl) 45%, transparent);
+  background-color: color-mix(in srgb, var(--pearl) 11%, transparent);
+  color: var(--pearl);
+}
+
+.nz-badge--jade {
+  border-color: color-mix(in srgb, var(--jade) 45%, transparent);
+  background-color: color-mix(in srgb, var(--jade) 11%, transparent);
+  color: var(--jade);
+}
+
+.nz-badge--muted {
+  border-color: var(--border);
+  background-color: transparent;
+  color: var(--muted-foreground);
+}
+
+/* Mineral-Pigment Severity Pill (Global: CaseCard + CaseDetail) */
+.nz-sev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+}
+
+.nz-sev-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+.nz-sev-pill[data-severity='critical'] {
+  color: var(--sev-critical);
+  border-color: color-mix(in srgb, var(--sev-critical) 48%, transparent);
+  background-color: color-mix(in srgb, var(--sev-critical) 11%, transparent);
+}
+
+.nz-sev-pill[data-severity='high'] {
+  color: var(--sev-high);
+  border-color: color-mix(in srgb, var(--sev-high) 48%, transparent);
+  background-color: color-mix(in srgb, var(--sev-high) 11%, transparent);
+}
+
+.nz-sev-pill[data-severity='medium'] {
+  color: var(--sev-medium);
+  border-color: color-mix(in srgb, var(--sev-medium) 48%, transparent);
+  background-color: color-mix(in srgb, var(--sev-medium) 11%, transparent);
+}
+
+.nz-sev-pill[data-severity='low'] {
+  color: var(--sev-low);
+  border-color: color-mix(in srgb, var(--sev-low) 48%, transparent);
+  background-color: color-mix(in srgb, var(--sev-low) 11%, transparent);
+}
+
+/* ============================================================================
+   Architectural Card Shell (Hover Top Hairline + Bronze Elevation)
+   ============================================================================ */
+
+.nz-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background-color: color-mix(in srgb, var(--card) 94%, transparent);
+  transition: border-color var(--transition-normal),
+    transform var(--transition-normal),
+    background-color var(--transition-theme);
+}
+
+.nz-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--cinnabar) 70%, transparent) 50%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity var(--transition-normal);
+  pointer-events: none;
+}
+
+.nz-card--interactive:hover {
+  border-color: color-mix(in srgb, var(--bronze) 62%, transparent);
+  transform: translateY(-2px);
+}
+
+.nz-card--interactive:hover::before {
+  opacity: 1;
+}
+
+.nz-card--crown {
+  border-color: color-mix(in srgb, var(--cinnabar) 52%, transparent);
+  background: linear-gradient(
+    135deg,
+    var(--card) 0%,
+    var(--card) 65%,
+    color-mix(in srgb, var(--cinnabar) 7%, var(--card)) 100%
+  );
+}
+
+.nz-card--crown::before {
+  height: 2.5px;
+  opacity: 1;
+  background: linear-gradient(90deg, var(--bronze) 0%, var(--cinnabar) 50%, var(--bronze) 100%);
+}
+
+/* ============================================================================
+   Inputs, Filter Pills, Empty State & Lightbox
+   ============================================================================ */
+
+.nz-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.nz-search-field__icon {
+  position: absolute;
+  left: 0.9rem;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.nz-search-field__input {
+  width: 100%;
+  padding: 0.65rem 1rem 0.65rem 2.45rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color var(--transition-fast), background-color var(--transition-theme);
+}
+
+.nz-search-field__input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.nz-search-field__input:focus {
+  border-color: var(--bronze);
+}
+
+.nz-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: transparent;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nz-pill:hover {
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--bronze) 55%, transparent);
+}
+
+.nz-pill.is-active {
+  border-color: color-mix(in srgb, var(--cinnabar) 60%, transparent);
+  background-color: color-mix(in srgb, var(--cinnabar) 12%, transparent);
+  color: var(--cinnabar);
+}
+
+.nz-empty {
+  text-align: center;
+  padding: 4rem 1.5rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+}
+
+.nz-empty__icon {
+  font-size: 1.75rem;
+  color: var(--bronze);
+  margin-bottom: 0.85rem;
+  opacity: 0.75;
+}
+
+/* Code Blocks (Prism compatible, obsidian lacquer in both themes) */
+.nz-code-block {
+  border: 1px solid var(--code-border);
+  border-radius: var(--radius-md);
+  background-color: var(--code-bg);
+  overflow: hidden;
+  margin: 1.25rem 0;
+}
+
+.nz-code-block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.9rem;
+  background-color: var(--code-header-bg);
+  border-bottom: 1px solid var(--code-border);
+}
+
+.nz-code-block__lang {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #D4A359;
+}
+
+.nz-code-block__copy {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 3px;
+  border: 1px solid #352E35;
+  background-color: transparent;
+  color: #C5BBAE;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nz-code-block__copy:hover,
+.nz-code-block__copy.is-copied {
+  border-color: #D4A359;
+  color: #F2ECE1;
+}
+
+.nz-code-block pre {
+  margin: 0 !important;
+  padding: 1rem 1.15rem !important;
+  background: transparent !important;
+  overflow-x: auto;
+  font-family: var(--font-mono) !important;
+  font-size: 0.82rem !important;
+  line-height: 1.65 !important;
+  color: var(--code-fg);
+}
+
+.nz-code-block code {
+  font-family: var(--font-mono) !important;
+  background: transparent !important;
+  text-shadow: none !important;
+}
+
+/* Lightbox Overlay */
+.nz-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background-color: rgba(9, 8, 10, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.nz-lightbox__img {
+  max-width: min(92vw, 1180px);
+  max-height: 86vh;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--bronze) 35%, transparent);
+  object-fit: contain;
+}
+
+.nz-lightbox__close {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--bronze) 45%, transparent);
+  background-color: rgba(18, 16, 19, 0.9);
+  color: #F2ECE1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.nz-lightbox__close:hover {
+  border-color: var(--cinnabar);
+  color: var(--cinnabar);
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--nz-abyss);
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--nz-fire-red), var(--nz-fire-orange));
-  border-radius: 5px;
+  background: color-mix(in srgb, var(--border) 90%, var(--bronze) 25%);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--nz-fire-orange), var(--nz-fire-gold));
+  background: var(--cinnabar);
 }
 
-/* Selection */
-::selection {
-  background: var(--nz-fire-orange);
-  color: var(--nz-void);
-}
-
-/* Focus outline */
-:focus-visible {
-  outline: 2px solid var(--nz-fire-gold);
-  outline-offset: 2px;
-}
-
-/* Utility classes */
-.text-gold { color: var(--nz-text-gold); }
-.text-fire { color: var(--nz-text-fire); }
-.text-lotus { color: var(--nz-lotus-light); }
-.text-muted { color: var(--nz-text-muted); }
-.text-secondary { color: var(--nz-text-secondary); }
-
-.gradient-gold-text {
-  background: var(--nz-grad-gold-text);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.gradient-fire-text {
-  background: var(--nz-grad-fire-text);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Scroll animation classes */
-.scroll-hidden {
-  opacity: 0;
-  transform: translateY(40px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.scroll-visible {
-  opacity: 1 !important;
-  transform: translateY(0) !important;
-}
-
-/* Page transition */
+/* Page Route Transition */
 .page-enter-active,
 .page-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.22s var(--ease-editorial), transform 0.22s var(--ease-editorial);
 }
 
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
+.page-enter-from,
 .page-leave-to {
   opacity: 0;
-  transform: translateY(-20px);
+  transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

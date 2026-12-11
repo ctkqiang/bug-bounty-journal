@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useProjects } from '@/viewmodels/useProjects'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { useLocale } from '@/composables/useLocale'
+import { useAnimeReveal } from '@/composables/useAnimeReveal'
 import ProjectCard from '@/components/ProjectCard.vue'
 import '@/styles/projects.css'
 
@@ -13,100 +14,107 @@ const {
   displayedProjects,
   availableLanguages
 } = useProjects()
-const { observeElement } = useScrollAnimation()
+const { t } = useLocale()
 
-const headerRef = ref<HTMLElement>()
-const statsRef = ref<HTMLElement>()
-const gridRef = ref<HTMLElement>()
+const pageRef = ref<HTMLElement>()
+useAnimeReveal(pageRef)
 
-const statItems: { icon: string; value: number; label: string }[] = [
-  { icon: 'fas fa-book-bookmark', value: stats.value.totalRepos, label: '总仓库' },
-  { icon: 'fas fa-code-branch', value: stats.value.originalRepos, label: '原创仓库' },
-  { icon: 'fas fa-code-fork', value: stats.value.forkedRepos, label: 'Fork 仓库' },
-  { icon: 'fas fa-star', value: stats.value.totalStars, label: '总 Stars' }
-]
-
-onMounted(() => {
-  if (headerRef.value) observeElement(headerRef.value, () => {})
-  if (statsRef.value) observeElement(statsRef.value, () => {})
-  if (gridRef.value) observeElement(gridRef.value, () => {})
-})
+const statItems = computed(() => [
+  { label: t.value.projects.statTotal, value: stats.value.totalRepos, sub: 'GitHub @ctkqiang' },
+  { label: t.value.projects.statOriginal, value: stats.value.originalRepos, sub: t.value.projects.statOriginalSub },
+  { label: t.value.projects.statForks, value: stats.value.forkedRepos, sub: t.value.projects.statForksSub },
+  { label: t.value.projects.statStars, value: stats.value.totalStars, sub: t.value.projects.statStarsSub }
+])
 </script>
 
 <template>
-  <div class="projects">
-    <!-- PAGE HEADER -->
-    <section ref="headerRef" class="projects-header scroll-hidden">
-      <h1 class="projects-title">
-        <i class="fas fa-khanda"></i>
-        开源兵器库
-      </h1>
-      <p class="projects-subtitle">安全工具 · 开源项目 · 兵器谱</p>
-    </section>
-
-    <!-- STATS BAR -->
-    <section ref="statsRef" class="projects-stats-bar scroll-hidden">
-      <div v-for="(stat, idx) in statItems" :key="idx" class="projects-stat">
-        <div class="projects-stat-icon"><i :class="stat.icon"></i></div>
-        <div class="projects-stat-value">{{ stat.value }}</div>
-        <div class="projects-stat-label">{{ stat.label }}</div>
+  <div ref="pageRef" class="nz-projects-page">
+    <section class="nz-page-hero">
+      <div class="nz-container nz-page-hero__inner">
+        <div>
+          <div class="nz-eyebrow">
+            <span>{{ t.projects.eyebrow }}</span>
+            <span class="nz-eyebrow__rule"></span>
+          </div>
+          <h1 class="nz-h1" style="font-size: clamp(2.1rem, 4.5vw, 3.35rem)">{{ t.projects.title }}</h1>
+          <p class="nz-lead">{{ t.projects.lead }}</p>
+        </div>
+        <div class="nz-section-head__aside">
+          <a
+            href="https://github.com/ctkqiang"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nz-btn nz-btn--bronze nz-btn--sm"
+          >
+            <i class="fab fa-github"></i>
+            <span>{{ t.projects.visitGithub }}</span>
+          </a>
+          <span class="seal-stamp seal-stamp--badge">{{ t.projects.seal }}</span>
+        </div>
       </div>
     </section>
 
-    <!-- CONTROLS -->
-    <div class="projects-controls">
-      <div class="projects-search-wrapper">
-        <i class="fas fa-search projects-search-icon"></i>
-        <input
-          v-model="searchQuery"
-          type="text"
-          class="projects-search-input"
-          placeholder="搜索项目名称、描述、标签..."
-        />
+    <section class="nz-band nz-band--compact">
+      <div class="nz-container">
+        <div class="nz-proj-stats" data-reveal>
+          <div v-for="st in statItems" :key="st.label" class="nz-card nz-proj-stat">
+            <div class="nz-proj-stat__val">{{ st.value }}</div>
+            <div class="nz-proj-stat__label">{{ st.label }}</div>
+            <div class="nz-proj-stat__sub">{{ st.sub }}</div>
+          </div>
+        </div>
+
+        <div class="nz-proj-controls" data-reveal>
+          <div class="nz-proj-controls__row">
+            <div class="nz-search-field" style="max-width: 24rem">
+              <i class="fas fa-magnifying-glass nz-search-field__icon"></i>
+              <input
+                v-model="searchQuery"
+                type="text"
+                class="nz-search-field__input"
+                :placeholder="t.projects.searchPlaceholder"
+              />
+            </div>
+
+            <label class="nz-fork-toggle">
+              <input v-model="showForks" type="checkbox" />
+              <span>{{ t.projects.showForksPrefix }}{{ stats.forkedRepos }}{{ t.projects.showForksSuffix }}</span>
+            </label>
+          </div>
+
+          <div class="nz-proj-langs">
+            <button
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': languageFilter === null }"
+              @click="languageFilter = null"
+            >
+              {{ t.projects.allLanguages }}
+            </button>
+            <button
+              v-for="lang in availableLanguages"
+              :key="lang"
+              type="button"
+              class="nz-pill"
+              :class="{ 'is-active': languageFilter === lang }"
+              @click="languageFilter = lang"
+            >
+              {{ lang }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="displayedProjects.length > 0" class="nz-proj-grid">
+          <div v-for="proj in displayedProjects" :key="proj.id" data-reveal>
+            <ProjectCard :project="proj" />
+          </div>
+        </div>
+
+        <div v-else class="nz-empty">
+          <div class="nz-empty__icon"><i class="fas fa-box-open"></i></div>
+          <p>{{ t.projects.empty }}</p>
+        </div>
       </div>
-
-      <div class="language-filters">
-        <button
-          class="language-chip"
-          :class="{ 'is-active': languageFilter === null }"
-          @click="languageFilter = null"
-        >
-          全部语言
-        </button>
-        <button
-          v-for="lang in availableLanguages"
-          :key="lang"
-          class="language-chip"
-          :class="{ 'is-active': languageFilter === lang }"
-          @click="languageFilter = lang"
-        >
-          {{ lang }}
-        </button>
-      </div>
-
-      <label class="projects-fork-toggle">
-        <input v-model="showForks" type="checkbox" class="projects-fork-toggle-input" />
-        <span class="projects-fork-toggle-switch"></span>
-        <span class="projects-fork-toggle-label">
-          <i class="fas fa-code-fork"></i>
-          显示 Fork 仓库
-        </span>
-      </label>
-    </div>
-
-    <!-- PROJECTS GRID -->
-    <section ref="gridRef" class="projects-grid scroll-hidden">
-      <ProjectCard
-        v-for="project in displayedProjects"
-        :key="project.id"
-        :project="project"
-      />
     </section>
-
-    <!-- NO RESULTS -->
-    <div v-if="displayedProjects.length === 0" class="projects-empty">
-      <div class="projects-empty-icon"><i class="fas fa-box-open"></i></div>
-      <p class="projects-empty-text">未找到匹配的项目</p>
-    </div>
   </div>
 </template>

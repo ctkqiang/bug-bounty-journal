@@ -1,172 +1,115 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBlog } from '@/viewmodels/useBlog'
-import { useScrollAnimation } from '@/composables/useScrollAnimation'
+import { useLocale } from '@/composables/useLocale'
+import { blogEnOverlays, localizeTag } from '@/i18n/content'
 import '@/styles/blog-detail.css'
 
 const route = useRoute()
 const router = useRouter()
 const { getPostById, allPosts } = useBlog()
-const { observeElement } = useScrollAnimation()
+const { locale, isEn, t } = useLocale()
 
 const post = computed(() => getPostById(route.params.id as string))
+const en = computed(() => (isEn.value && post.value ? blogEnOverlays[post.value.id] : undefined))
 
 const contentParagraphs = computed(() => {
   if (!post.value?.content) return []
-  return post.value.content.split('\n').filter(line => line.trim().length > 0)
-})
-
-const authorInitial = computed(() => {
-  if (!post.value?.author) return '?'
-  return post.value.author.charAt(0).toUpperCase()
+  return post.value.content.split('\n').filter((line) => line.trim().length > 0)
 })
 
 const relatedPosts = computed(() => {
   if (!post.value) return []
   const currentTags = new Set(post.value.tags)
   return allPosts.value
-    .filter(p => p.id !== post.value!.id && p.tags.some(t => currentTags.has(t)))
+    .filter((p) => p.id !== post.value!.id && p.tags.some((tg) => currentTags.has(tg)))
     .slice(0, 3)
 })
 
-const heroRef = ref<HTMLElement>()
-const contentRef = ref<HTMLElement>()
-const relatedRef = ref<HTMLElement>()
-
-onMounted(() => {
-  if (heroRef.value) observeElement(heroRef.value, () => {})
-  if (contentRef.value) observeElement(contentRef.value, () => {})
-  if (relatedRef.value) observeElement(relatedRef.value, () => {})
-})
-
-watch(() => route.params.id, () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-})
-
-const goBack = () => {
-  router.push({ name: 'blog' })
-}
-
-const navigateToPost = (id: string) => {
-  router.push({ name: 'blog-detail', params: { id } })
-}
+watch(
+  () => route.params.id,
+  () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+)
 </script>
 
 <template>
-  <div v-if="post" class="blog-detail">
-    <!-- HERO HEADER -->
-    <section ref="heroRef" class="blog-detail-hero scroll-hidden">
-      <button class="blog-detail-back" @click="goBack">
-        <i class="fas fa-arrow-left"></i>
-        Back to Blog
-      </button>
-
-      <div class="blog-detail-hero-content">
-        <div class="blog-detail-tags-row">
-          <span
-            v-for="tag in post.tags"
-            :key="tag"
-            class="blog-detail-tag"
-          >
-            <i class="fas fa-hashtag"></i>
-            {{ tag }}
-          </span>
+  <div v-if="post" class="nz-bd-page">
+    <section class="nz-page-hero">
+      <div class="nz-container nz-bd-narrow">
+        <div class="nz-bd-crumb">
+          <button type="button" class="nz-btn nz-btn--outline nz-btn--sm" @click="router.push('/blog')">
+            <i class="fas fa-arrow-left"></i>
+            <span>{{ t.blog.back }}</span>
+          </button>
+          <span class="nz-badge nz-badge--bronze">{{ post.date }}</span>
+          <span class="nz-badge nz-badge--muted">{{ post.readTime }}</span>
         </div>
 
-        <h1 class="blog-detail-title">{{ post.title }}</h1>
+        <h1 class="nz-h1" style="font-size: clamp(1.9rem, 4vw, 2.95rem); margin-bottom: 1rem">
+          {{ en?.title ?? post.title }}
+        </h1>
+        <p class="nz-lead">{{ en?.excerpt ?? post.excerpt }}</p>
 
-        <p class="blog-detail-excerpt">{{ post.excerpt }}</p>
-
-        <div class="blog-detail-meta">
-          <div class="blog-detail-author">
-            <span class="blog-detail-avatar">{{ authorInitial }}</span>
-            <span class="blog-detail-author-name">{{ post.author }}</span>
-          </div>
-
-          <div class="blog-detail-meta-item">
-            <i class="fas fa-calendar-alt"></i>
-            <span>{{ post.date }}</span>
-          </div>
-
-          <div class="blog-detail-meta-item">
-            <i class="fas fa-clock"></i>
-            <span>{{ post.readTime }}</span>
+        <div class="nz-bd-meta">
+          <span class="seal-stamp seal-stamp--mini">{{ post.author.charAt(0) }}</span>
+          <span class="nz-bd-author">{{ t.brand.author }}</span>
+          <div class="nz-bd-tags">
+            <span v-for="tag in post.tags" :key="tag" class="nz-badge nz-badge--muted">
+              {{ localizeTag(tag, locale) }}
+            </span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ARTICLE CONTENT -->
-    <article ref="contentRef" class="blog-detail-content scroll-hidden">
-      <div class="blog-detail-body">
-        <p
-          v-for="(paragraph, idx) in contentParagraphs"
-          :key="idx"
-          class="blog-detail-paragraph"
-        >
-          {{ paragraph }}
-        </p>
-      </div>
-    </article>
-
-    <!-- RELATED POSTS -->
-    <section
-      v-if="relatedPosts.length > 0"
-      ref="relatedRef"
-      class="blog-detail-related scroll-hidden"
-    >
-      <h2 class="blog-detail-related-title">
-        <i class="fas fa-fire"></i>
-        Related Posts
-      </h2>
-
-      <div class="blog-detail-related-grid">
-        <article
-          v-for="related in relatedPosts"
-          :key="related.id"
-          class="blog-detail-related-card"
-          @click="navigateToPost(related.id)"
-        >
-          <div class="related-card-tags">
-            <span
-              v-for="tag in related.tags.slice(0, 2)"
-              :key="tag"
-              class="related-card-tag"
-            >
-              {{ tag }}
-            </span>
-          </div>
-
-          <h3 class="related-card-title">{{ related.title }}</h3>
-
-          <p class="related-card-excerpt">{{ related.excerpt }}</p>
-
-          <div class="related-card-footer">
-            <span class="related-card-date">
-              <i class="fas fa-calendar-alt"></i>
-              {{ related.date }}
-            </span>
-            <span class="related-card-read-time">
-              <i class="fas fa-clock"></i>
-              {{ related.readTime }}
-            </span>
-          </div>
+    <section class="nz-band nz-band--compact">
+      <div class="nz-container nz-bd-narrow">
+        <article class="nz-card nz-bd-article">
+          <p v-for="(paragraph, idx) in contentParagraphs" :key="idx" class="nz-bd-p">
+            {{ paragraph }}
+          </p>
         </article>
+
+        <section v-if="relatedPosts.length > 0" class="nz-bd-related">
+          <div class="nz-eyebrow" style="margin-bottom: 1.25rem">
+            <span>{{ t.blog.relatedEyebrow }}</span>
+            <span class="nz-eyebrow__rule"></span>
+          </div>
+
+          <div class="nz-bd-related-grid">
+            <RouterLink
+              v-for="related in relatedPosts"
+              :key="related.id"
+              :to="{ name: 'blog-detail', params: { id: related.id } }"
+              class="nz-card nz-card--interactive nz-bd-rel-card"
+            >
+              <span class="nz-bd-rel-card__date">{{ related.date }} · {{ related.readTime }}</span>
+              <h3 class="nz-bd-rel-card__title">
+                {{ isEn ? (blogEnOverlays[related.id]?.title ?? related.title) : related.title }}
+              </h3>
+              <p class="nz-bd-rel-card__excerpt">
+                {{ isEn ? (blogEnOverlays[related.id]?.excerpt ?? related.excerpt) : related.excerpt }}
+              </p>
+            </RouterLink>
+          </div>
+        </section>
       </div>
     </section>
   </div>
 
-  <!-- 404 NOT FOUND -->
-  <div v-else class="blog-detail-not-found">
-    <i class="fas fa-ghost blog-detail-not-found-icon"></i>
-    <h2 class="blog-detail-not-found-title">Post Not Found</h2>
-    <p class="blog-detail-not-found-desc">
-      The blog post <code>{{ route.params.id }}</code> does not exist or has been removed.
-    </p>
-    <RouterLink :to="{ name: 'blog' }" class="blog-detail-not-found-link">
-      <i class="fas fa-arrow-left"></i>
-      Back to Blog
-    </RouterLink>
+  <div v-else class="nz-page-hero">
+    <div class="nz-container">
+      <div class="nz-empty">
+        <div class="nz-empty__icon"><i class="fas fa-feather-pointed"></i></div>
+        <h2 class="nz-h2" style="margin-bottom: 0.75rem">{{ t.blog.notFoundTitle }}</h2>
+        <p class="nz-lead" style="margin-bottom: 1.5rem">
+          {{ t.blog.notFoundDescPrefix }} <code>{{ route.params.id }}</code> {{ t.blog.notFoundDescSuffix }}
+        </p>
+        <RouterLink to="/blog" class="nz-btn nz-btn--primary">{{ t.blog.back }}</RouterLink>
+      </div>
+    </div>
   </div>
 </template>
